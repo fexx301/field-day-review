@@ -55,6 +55,15 @@ export const CONTROLLER: Record<string, { id: string; name: string; intent: stri
   controller: { id: "5300", name: "Counterproof B2B Identity Enrichment", intent: "B2B_IDENTITY_ENRICHMENT_GENERAL", label: "who controls it today", rows: "controller_identity" },
   screen: { id: "5298", name: "Counterproof Sanctions Screener", intent: "SANCTIONS_SCREENING_MATCH_GENERAL", label: "sanctions screen", rows: "controller_screen" },
 };
+// When Counterproof finds no entity (it resolved none of six Queensland holders on 2 Dec), Praman's Australian ASIC register lookup is asked.
+export const CONTROLLER_FALLBACK = { id: "6314", name: "Praman Desk (ASIC register)", intent: "CORPORATE_REGISTRY_LOOKUP_GENERAL" };
+
+// "Kidston Gold Mines Pty Ltd" and "KIDSTON GOLD MINES PTY. LIMITED" are the same name; anything else is a different company.
+export function sameCompany(a: unknown, b: unknown): boolean {
+  const norm = (x: unknown) => String(x ?? "").toUpperCase().replace(/[.,'’()&]/g, " ").replace(/\bLTD\b/g, "LIMITED").replace(/\bPROPRIETARY\b/g, "PTY")
+    .replace(/\bCO\b/g, "COMPANY").replace(/\bCORP\b/g, "CORPORATION").replace(/\s+/g, " ").trim();
+  return Boolean(norm(a)) && norm(a) === norm(b);
+}
 
 // Only a company is looked up: a private person's name is never sent to an identity lookup or a sanctions screen
 // (Takar found a "Surname, Given" holder pulling an unrelated charity's LEI, 24 Nov).
@@ -82,11 +91,16 @@ export function siteHolder(landFacts: Record<string, unknown> | null): string | 
 export function controllerFacts(topic: string, raw: Record<string, unknown> | null, name: string): Record<string, unknown> | null {
   if (!raw) return null;
   if (topic === "controller") {
-    if (raw.found === false || !raw.legal_name) return { not_found: [`no registered entity found for the tenure holder ${name}`] };
+    // A same-name match is required: a similar name in another register is a different company (2 Dec: a UK PLC offered for an Australian holder).
+    if (raw.found === false || !raw.legal_name || (name && !sameCompany(raw.legal_name, name)))
+      return { not_found: [`no registered entity found for the tenure holder ${name}`] };
     const lei = typeof raw.lei === "string" && /^[A-Z0-9]{20}$/.test(raw.lei) ? raw.lei : null;
-    return { controller_identity: [{ record_id: lei ? `LEI ${lei}` : null, name: raw.legal_name, jurisdiction: raw.jurisdiction ?? null, status: raw.status ?? null,
-      headquarters: raw.headquarters ?? null, relation: "registered entity of the tenure holder over the site point" + (name ? ` (${name})` : ""),
-      source_url: lei ? `https://search.gleif.org/#/record/${lei}` : null, source_title: String(raw.source ?? "") }] };
+    const abn = typeof raw.abn === "string" && /^\d{11}$/.test(raw.abn) ? raw.abn : null;
+    const acn = typeof raw.acn === "string" && /^\d{9}$/.test(raw.acn) ? raw.acn : null;
+    return { controller_identity: [{ record_id: lei ? `LEI ${lei}` : abn ? `ABN ${abn}` + (acn ? ` · ACN ${acn}` : "") : null, name: raw.legal_name,
+      jurisdiction: raw.jurisdiction ?? null, status: raw.status ?? raw.registration_status ?? raw.entity_status ?? null,
+      headquarters: raw.headquarters ?? raw.registered_address ?? null, relation: "registered entity of the tenure holder over the site point" + (name ? ` (${name})` : ""),
+      source_url: lei ? `https://search.gleif.org/#/record/${lei}` : abn ? `https://abr.business.gov.au/ABN/View?abn=${abn}` : null, source_title: String(raw.source ?? "") }] };
   }
   // Through Telegraph the screen sends list_versions {US: date, ...} and lists as strings; its own endpoint sends list objects.
   const order = ["US", "UN", "EU", "UK"], rank = (k: string) => (order.indexOf(k) + 5) % 5;
@@ -502,14 +516,20 @@ export class GoldRush {
     const land = served("land");
     const landFacts = land ? ((land.facts ?? (land.signal_hash ? structured(await this.rawResponse(land.signal_hash)) : null)) as Record<string, unknown> | null) : null;
     const holder = siteHolder(landFacts);
-    const legal = topic === "screen" ? ((served("controller", CONTROLLER.controller.id)?.facts as Record<string, unknown> | null)?.controller_identity as { name?: unknown }[] | undefined)?.[0]?.name : null;
+    const identity = (r?: Record<string, unknown>) => ((r?.facts as Record<string, unknown> | null)?.controller_identity as { name?: unknown }[] | undefined)?.[0]?.name;
+    const legal = topic === "screen" ? identity(served("controller", CONTROLLER.controller.id)) ?? identity(served("controller", CONTROLLER_FALLBACK.id)) : null;
     const name = typeof legal === "string" && legal ? legal : holder;
     if (!name) return { kind: "skipped", topic, miner_id: c.id, miner_name: c.name,
       reason: "Not applicable: no company holds tenure over the site." };
     const miner = { id: c.id, name: c.name, description: "" };
     // Each intent's canonical params (node /engine/v1/intents): identity takes {company}, the screen takes {name} only.
     const call = { intent: c.intent, params: topic === "screen" ? { name } : { company: name } };
-    return this.askOne(site, miner, topic === "screen" ? `Sanctions screen of ${name}` : `Registered identity of ${name}`, ip, topic, call);
+    const first = await this.askOne(site, miner, topic === "screen" ? `Sanctions screen of ${name}` : `Registered identity of ${name}`, ip, topic, call);
+    if (topic !== "controller" || first.kind !== "served" || identity(first)) return first;
+    const f = CONTROLLER_FALLBACK;
+    const second = await this.askOne(site, { id: f.id, name: f.name, description: "" }, `Registered identity of ${name}`, ip, topic,
+      { intent: f.intent, params: { company: name, jurisdiction: "AU" } });
+    return second.kind === "served" && identity(second) ? second : first;
   }
 
   private async askOne(site: Site, miner: Specialist, question: string, ip: string, topic?: string,
