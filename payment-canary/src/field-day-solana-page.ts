@@ -203,7 +203,7 @@ function frost(j) { return j.operation === "frost"; }
 function val(j, s) { var v = s && s.result ? s.result[frost(j) ? "temp_min_c" : "precipitation_mm"] : null; v = typeof v === "string" ? Number(v) : v; return typeof v === "number" && isFinite(v) ? v : null; }
 function unit(j) { return frost(j) ? " °C low" : " mm"; }
 function outcome(j) { return j.decision || (j.deposit_tx ? "booked" : "booking"); }
-function srcName(s) { return { "64174": "OathCast 64174, ERA5", "731004": "Counterproof 731004, ERA5", "77031": "SecondSky 77031, NASA POWER" }[s.miner_id] || ("miner " + s.miner_id); }
+function srcName(s) { return { "5130": "OathCast 5130, ERA5", "5299": "Counterproof 5299, ERA5", "6151": "SecondSky 6151, NASA POWER", "64174": "OathCast 64174, ERA5", "731004": "Counterproof 731004, ERA5", "77031": "SecondSky 77031, NASA POWER" }[s.miner_id] || ("miner " + s.miner_id); }
 
 // Both readings on the rule's scale: rain on a square-root scale from 0, frost on a linear °C scale.
 function gauge(j) {

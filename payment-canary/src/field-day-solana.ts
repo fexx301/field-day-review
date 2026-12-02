@@ -41,9 +41,10 @@ export const MAX_ASK_UNITS = 10_000n; // $0.01 (6-decimal USDC): refuse any dear
 export const MIN_FEE_UNITS = 10_000n; // job fees between 0.01 and 0.05 devnet USDC
 export const MAX_FEE_UNITS = 50_000n;
 // Cross-check verifiers, tried in order (skipping the miner the ranked route chose) until one answers.
-// 77031 (SecondSky) reads NASA POWER: satellite and MERRA-2 data, independent of the ERA5 archive that 64174 and
-// 731004 both read (they agreed to the decimal on every test day). 731004 is Counterproof's; 64174 is ours, last.
-export const CROSS_CHECK = ["77031", "731004", "64174"];
+// 6151 (SecondSky) reads NASA POWER: satellite and MERRA-2 data, independent of the ERA5 archive that 5130 and
+// 5299 both read (they agreed to the decimal on every test day). 5299 is Counterproof's; 5130 is ours, last.
+// Registration IDs: the node retired YAML miner IDs on 2 Dec 2026 (they were 77031, 731004 and 64174).
+export const CROSS_CHECK = ["6151", "5299", "5130"];
 const DAY_MS = 86_400_000;
 
 export type Decision = "RELEASE" | "REFUND" | "HOLD";
