@@ -137,10 +137,18 @@ export function keyWord(name: string): string {
 }
 
 // A topic counts only in a sentence that names this mine and doesn't say the fact is missing.
+// A miner repeating our question (quoted or not) hasn't answered it: an off-topic answer echoed it and scored all three (2 Dec).
+function ownWords(answer: string): string {
+  return answer.replace(/"[^"]*"|“[^”]*”/g, " ").replace(/Tell me about the [^:]*: who owned it, how much gold it produced, and when and why it closed\.?/gi, " ");
+}
+
+export function namesSite(answer: string, siteName: string): boolean {
+  return ownWords(answer).toUpperCase().includes(keyWord(siteName));
+}
+
 export function topicsCovered(answer: string, siteName = ""): Record<string, boolean> {
   const key = siteName ? keyWord(siteName) : "";
-  // A miner repeating our question (quoted or not) hasn't answered it: an off-topic answer echoed it and scored all three (2 Dec).
-  const own = answer.replace(/"[^"]*"|“[^”]*”/g, " ").replace(/Tell me about the [^:]*: who owned it, how much gold it produced, and when and why it closed\.?/gi, " ");
+  const own = ownWords(answer);
   const kept = own.split(/(?<=[.;!?])\s+/)
     .filter((s) => !SAYS_MISSING.test(s) && (!key || s.toUpperCase().includes(key))).join(" ");
   return Object.fromEntries(Object.entries(TOPICS).map(([k, re]) => [k, re.test(kept)]));
@@ -287,6 +295,10 @@ const BAND: Record<string, string> = { vs: "very small", s: "small", m: "medium"
 export class GoldRush {
   private queue: Promise<unknown> = Promise.resolve();
   private ipHits = new Map<string, number[]>();
+  // Paid asks run concurrently (an investigation's independent steps go out together). A call's slot under the caps is
+  // reserved before any await, so concurrent asks can't race past them; the same question already in flight is shared, not paid twice.
+  private pending = 0;
+  private inflight = new Map<string, Promise<Record<string, unknown>>>();
   private sitesCache: { at: number; sites: Site[] } | null = null;
   private specialistsCache: { at: number; list: Specialist[] } | null = null;
   private deliveryCache = new Map<string, { at: number; status: string }>();
@@ -368,7 +380,7 @@ export class GoldRush {
 
   // Part 2: one paid ask. Only a current specialist or "ranked", so the page can't be used to pay arbitrary miners.
   ask(raw: unknown, ip: string): Promise<{ status: number; body: Record<string, unknown> }> {
-    const run = this.queue.then(async () => {
+    return (async () => {
       const site = await this.siteFor(raw);
       const want = String((raw as { miner?: unknown })?.miner ?? "");
       const ctl = Object.entries(CONTROLLER).find(([, c]) => c.id === want);
@@ -388,9 +400,7 @@ export class GoldRush {
       }
       const answer = await this.askOne(site, miner, questionFor(site), ip);
       return { status: 200, body: { ...answer, path: want === "ranked" ? "ranked route" : "direct" } };
-    });
-    this.queue = run.catch(() => undefined);
-    return run;
+    })();
   }
 
   private async investigateOne(raw: unknown, ip: string) {
@@ -505,6 +515,9 @@ export class GoldRush {
   private async askOne(site: Site, miner: Specialist, question: string, ip: string, topic?: string,
     call?: { intent: string; params: Record<string, unknown> }): Promise<Record<string, unknown>> {
     // A site's price answer is cached apart from its site answer (same miner, different question).
+    const key = `${site.site_no}|${miner.id}|${topic ?? ""}`;
+    const same = this.inflight.get(key);
+    if (same) return { ...(await same), reused: true };
     const mine = (r: Record<string, unknown>) => r.site_no === site.site_no && (r.asked_miner === miner.id || (r.asked_miner !== undefined && r.asked_miner === FORMER_ID[miner.id])) && (r.topic ?? undefined) === topic;
     const cached = newest(this.ledger.rows, (r) => r.type === "outcome" && r.kind === "served" && mine(r));
     // A reused answer is re-checked with the same topic rule as a fresh one.
@@ -523,11 +536,21 @@ export class GoldRush {
     if (this.ledger.rows.some((r) => r.type === "attempt" && mine(r) && !settled.has(r.id)))
       return { kind: "unknown", miner_id: miner.id, miner_name: miner.name, reason: "An earlier payment for this question has no recorded outcome, so it isn't paid again." };
     const now = this.now();
-    if (this.ledger.attempts() >= this.limits.maxCalls) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "The app's question allowance is used up for now. Answers already gathered still show." };
-    if (this.ledger.attempts(Math.floor(now / DAY_MS) * DAY_MS) >= this.limits.maxPerDay) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "Today's question allowance is used up. Please try again tomorrow." };
+    if (this.ledger.attempts() + this.pending >= this.limits.maxCalls) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "The app's question allowance is used up for now. Answers already gathered still show." };
+    if (this.ledger.attempts(Math.floor(now / DAY_MS) * DAY_MS) + this.pending >= this.limits.maxPerDay) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "Today's question allowance is used up. Please try again tomorrow." };
     const hits = (this.ipHits.get(ip) ?? []).filter((t) => t > now - 3_600_000);
     if (hits.length >= this.limits.maxPerIpHour) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "Too many new questions from your connection this hour. Please try again shortly." };
 
+    this.pending++;
+    hits.push(now);
+    this.ipHits.set(ip, hits);
+    const paid = this.payOne(site, miner, question, now, topic, call).finally(() => { this.pending--; this.inflight.delete(key); });
+    this.inflight.set(key, paid);
+    return paid;
+  }
+
+  private async payOne(site: Site, miner: Specialist, question: string, now: number, topic?: string,
+    call?: { intent: string; params: Record<string, unknown> }): Promise<Record<string, unknown>> {
     const id = `gr-${now}-${Math.random().toString(36).slice(2, 8)}`;
     const base = { id, site_no: site.site_no, site_name: site.name, asked_miner: miner.id, intent: call?.intent ?? INTENT, question, ...(topic ? { topic } : {}) };
     try {
@@ -535,8 +558,6 @@ export class GoldRush {
         node: NODE, signer: this.signer, minerId: miner.id || undefined, fetchFn: this.fetchFn, now: this.now,
         body: call ?? { intent: INTENT, params: { question } },
         beforePay: (a) => {
-          hits.push(now);
-          this.ipHits.set(ip, hits);
           this.ledger.append({ type: "attempt", at: new Date(now).toISOString(), ...base, nonce: a.nonce, amount_uusdc: a.value });
         },
       });
@@ -560,6 +581,8 @@ export class GoldRush {
         answer, shaped_answer: raw?.answer ? String(result.answer ?? "") : null, brief: result.brief ?? null,
         sources: Array.isArray(raw?.sources ?? result.sources) ? ((raw?.sources ?? result.sources) as unknown[]).slice(0, 10) : [],
         facts, topics: topicsOf(answer, facts, site.name, topic),
+        // A site answer that never names this mine (outside an echo of our question) is flagged, not hidden.
+        ...(!topic && !namesSite(answer, site.name) ? { off_topic: true } : {}),
         signal_hash: b.signal_hash ?? null, receipt: outcome.receipt,
       };
       this.ledger.append({ type: "outcome", at, ...row });
