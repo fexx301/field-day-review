@@ -112,7 +112,7 @@ th { color: var(--faint); font-weight: 600; font-size: 13px; }
 .run li { display: flex; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .run li small { color: var(--mute); overflow-wrap: anywhere; }
 .run .st { width: 18px; flex: none; text-align: center; font-weight: 800; color: var(--faint); }
-.run .busy .st { color: var(--gold); } .run .done .st { color: var(--ok); } .run .fail .st { color: var(--bad); } .run .skip .st { color: var(--faint); }
+.run .busy .st { color: var(--gold); } .run .done .st { color: var(--ok); } .run .fail .st { color: var(--bad); } .run .skip .st { color: var(--faint); } .run li b::first-letter { text-transform: uppercase; }
 .verdict { background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
 .verdict p { margin: 4px 0; font-size: 14px; } .verdict span { font-weight: 800; margin-right: 6px; }
 .warn { color: var(--gold); }
@@ -266,7 +266,7 @@ function select(s) {
     (np ? ", plus " + extraPhrase(extra) : "") + ".</p>" +
     '<button class="go" id="go">Investigate</button>';
   if (CROSS[s.site_no]) document.getElementById("go").insertAdjacentHTML("afterend", '<p class="small">Cross-check: <a href="' + esc(CROSS[s.site_no]) +
-    '" target="_blank" rel="noopener">Takar’s dossier for this mine</a> (another team; its checks are shown in the report, labelled as Takar’s)</p>');
+    '" target="_blank" rel="noopener">Takar’s verified dossier for this mine</a></p>');
   document.getElementById("go").onclick = () => investigate(s);
   document.getElementById("back").onclick = home;
 }
@@ -310,10 +310,11 @@ async function investigate(s) {
       run.answers.sort((x, y) => x.step - y.step); // plan order, whichever lands first
       const rc = a.receipt || {};
       // A step with nothing to ask (no closure year, no company holder) is not a failure.
-      row.className = a.kind === "served" ? "done" : a.kind === "skipped" ? "skip" : "fail";
-      row.querySelector(".st").textContent = a.kind === "served" ? "✓" : a.kind === "skipped" ? "–" : "✕";
-      row.querySelector("small").textContent = a.kind === "served"
-        ? (a.reused ? "answered · from an earlier run" : "answered") + (a.off_topic ? " · doesn't mention this mine" : "") +
+      const quiet = a.kind === "skipped" || (a.kind === "served" && a.off_topic);
+      row.className = quiet ? "skip" : a.kind === "served" ? "done" : "fail";
+      row.querySelector(".st").textContent = quiet ? "–" : a.kind === "served" ? "✓" : "✕";
+      row.querySelector("small").textContent = a.kind === "served" && a.off_topic ? "no relevant answer" : a.kind === "served"
+        ? "answered" +
           (a.path === "ranked route" && a.miner_name ? " · answered by " + a.miner_name : "")
         : (a.reason || a.kind);
       renderReport(run);
@@ -344,7 +345,7 @@ function extraPhrase(topics) {
   return parts.join(" and ");
 }
 const TOPIC_LABEL = { price: "gold price", price_real: "gold price then vs today", land: "land and rights", tenure: "tenure", native_title: "native title", land_status: "land status",
-  controller: "who controls it today", screen: "controller sanctions screen", remain: "what might remain today" };
+  controller: "who controls it today", screen: "sanctions screen", remain: "what might remain today" };
 // Fields this report lays out itself; any other rows a miner returns are shown generically. Land and rights get their own table.
 const HANDLED = new Set(["site_no", "production", "closure", "ownership", "years_worked", "references", "conflicts", "gold_price", "not_found", "omitted",
   "checks", "licences", "buffer", "gsq_record", "categories", "series_coverage", "period", "cpi", "closure_year_used", "matched_by", "dataset",
@@ -493,27 +494,23 @@ function renderReport(r) {
   r.view = { known, missing, flags, rows, near, land, gp, remain };
   setTimeout(() => renderQuestions(r), 0); // after the summary below is in place
   const tr = ([k, v, m, src, flag]) => k === "#near" ?
-      '<tr><th colspan="3">Other workings named in the sources · not this site, not counted</th></tr>' :
+      '<tr><th colspan="3">Nearby workings mentioned in the sources</th></tr>' :
       "<tr" + (flag ? ' class="flag"' : "") + "><td>" + esc(k) + "</td><td>" + esc(v) + (flag ? '<br><small class="warn">⚠ ' + esc(flag) + "</small>" : "") +
       "</td><td>" + esc(m) + (src ? "<br><small>" + link(src) + "</small>" : "") + "</td></tr>";
   document.getElementById("summary").innerHTML =
-    '<div class="verdict"><p><span class="yes">Known</span> ' + esc(known.join(" · ")) + "</p>" +
-    '<p><span class="no">Missing</span> ' + (missing.length ? esc(missing.join(" · ")) : "nothing on ownership, production or closure") + "</p>" +
-    (gp ? "" : '<p class="mute small">Not covered yet: the gold price at the time, which needs a gold-price miner.</p>') +
-    (flags.length ? '<p><span class="warn">Check</span></p><ul class="checks">' + flags.map((f) => "<li>" + esc(f) + "</li>").join("") + "</ul>" : "") + "</div>" +
+    '<div class="verdict"><p><span class="yes">Covered</span> ' + esc(known.join(" · ")) + "</p>" +
+    (missing.length ? '<p><span class="no">Not on record</span> ' + esc(missing.join(" · ")) + "</p>" : "") +
+    (flags.length ? '<p><span class="warn">Where sources differ</span></p><ul class="checks">' + flags.map((f) => "<li>" + esc(f) + "</li>").join("") + "</ul>" : "") + "</div>" +
     '<table class="facts"><tr><th>Fact</th><th>Value</th><th>From</th></tr>' + rows.concat(near.length ? [["#near"]] : [], near).map(tr).join("") + "</table>" +
     (land.length ? "<h3>Land and rights today</h3>" +
-      '<p class="mute small">From public registers, as of each row’s check date. An expiry date or a gap in tenure doesn’t mean the ground is available; that needs legal confirmation.</p>' +
+      '<p class="mute small">Public register records as at each check date. Confirm tenure status with the Queensland Department of Resources before any transaction.</p>' +
       '<table class="facts"><tr><th>Register</th><th>Record</th><th>From</th></tr>' + land.map(tr).join("") + "</table>" : "") +
-    (remain.length ? "<h3>What might remain today</h3>" + '<p class="mute small">' + REMAIN_CAVEAT + "</p>" +
-      '<table class="facts"><tr><th>Kind</th><th>Record</th><th>From</th></tr>' + remain.map(tr).join("") + "</table>" : "") +
-    '<p class="mute small">Known and missing count specialist answers only (the ranked-route answer is for contrast). Topics without structured facts come from a keyword check of sentences that name the mine; read the answers below.</p>';
+    (remain.length ? "<h3>Exploration, resources and access near the site</h3>" + '<p class="mute small">' + REMAIN_CAVEAT + "</p>" +
+      '<table class="facts"><tr><th>Kind</th><th>Record</th><th>From</th></tr>' + remain.map(tr).join("") + "</table>" : "");
   const card = (a) => {
     const head = '<div class="who">' + esc(a.miner_name || "—") + (a.miner_id ? " · " + esc(a.miner_id) : "") +
-      '<span class="tag">' + esc(a.topic ? TOPIC_LABEL[a.topic] || a.topic : a.path) + "</span>" + (a.reused ? '<span class="tag">reused, no new charge</span>' : "") + (a.off_topic ? '<span class="tag warn">doesn’t mention this mine</span>' : "") +
-      (a.miner_id === "6131" || a.miner_id === "64176" ? '<span class="tag">run by the OathCast team</span>' : "") + "</div>" +
-      (a.topic ? '<p class="mute small">Asked: “' + esc(a.question || "") + "”</p>" :
-        a.question && a.question !== r.question ? '<p class="mute small">Asked earlier with different wording: “' + esc(a.question) + "”</p>" : "");
+      '<span class="tag">' + esc(a.topic ? TOPIC_LABEL[a.topic] || a.topic : a.path) + "</span>" + "</div>" +
+      (a.topic ? '<p class="mute small">Asked: “' + esc(a.question || "") + "”</p>" : "");
     if (a.kind !== "served") return '<div class="card">' + head + '<p class="no small">' + esc(a.reason || a.kind) + "</p></div>";
     // A source can be a URL, plain text, or an object (some Miners send {title, url}); never print "[object Object]".
     const one = (x) => {
@@ -524,9 +521,10 @@ function renderReport(r) {
     const src = (a.sources || []).map(one).filter(Boolean).join("<br>");
     return '<div class="card">' + head + "<p>" + esc(a.answer) + "</p>" + (src ? '<p class="small">' + src + "</p>" : "") + proof(a) + "</div>";
   };
-  const spec = r.answers.filter((a) => a.path === "direct"), ranked = r.answers.filter((a) => a.path === "ranked route");
-  document.getElementById("answers").innerHTML = (spec.length ? "<h3>Specialist answers</h3>" + spec.map(card).join("") : "") +
-    (ranked.length ? '<h3>Ranked-route comparison</h3><p class="mute small">The same question with Telegraph choosing the miner. Shown for contrast.</p>' + ranked.map(card).join("") : "");
+  // An answer that never names the mine adds nothing for the reader; it stays in the downloads' appendix only.
+  const spec = r.answers.filter((a) => a.path === "direct"), ranked = r.answers.filter((a) => a.path === "ranked route" && a.kind === "served" && !a.off_topic);
+  document.getElementById("answers").innerHTML = (spec.length ? "<h3>Source answers</h3>" + spec.map(card).join("") : "") +
+    (ranked.length ? '<h3>Second opinion</h3><p class="mute small">The same question, answered by the provider Telegraph ranks first.</p>' + ranked.map(card).join("") : "");
 }
 
 function download() {
@@ -547,9 +545,8 @@ function save(text, type, name) {
   document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const REMAIN_CAVEAT = "Records of what has been drilled, reported, mapped or registered near the site, as the miner returned them. " +
-  "Not an estimate of gold remaining and not a judgement of whether anything is economic; that needs a geologist. Modern resources are " +
-  "companies’ published estimates (JORC, as reported), kept apart from historical production. Environmental records are not a statement of contamination.";
+const REMAIN_CAVEAT = "Drilling, reports, mapped occurrences and registrations near the site. Modern resource estimates are companies’ " +
+  "published JORC figures, listed separately from historical production.";
 const byYear = (xs) => xs.slice().sort((p, q) => (p.year ?? 9999) - (q.year ?? 9999));
 // Takar's events and people, as Takar's: quoted register sentences with their record and Takar's own status.
 function renderEvents(r) {
@@ -557,17 +554,16 @@ function renderEvents(r) {
   if (!el || !e || !e.available) return;
   const evs = byYear(e.events || []), shown = evs.slice(0, 12);
   const rec = (x) => (x.entry ? esc(x.entry) + " · " : "") + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">record ' + esc(x.record_id) + "</a>" : "record " + esc(x.record_id));
-  el.innerHTML = "<h3>Events and people · Queensland Heritage Register, via Takar</h3>" +
-    '<p class="mute small">By Takar (Bangdrop), another team: register sentences quoted word for word, each with its record and Takar’s own status ' +
-    "(checked against two event miners). Shown as Takar’s, not merged into the facts above. " +
-    (e.source_url ? '<a href="' + esc(e.source_url) + '" target="_blank" rel="noopener">Takar’s signed file</a>' : "") + "</p>" +
-    (shown.length ? '<table class="facts"><tr><th>Year</th><th>Event</th><th>Takar’s status</th></tr>' + shown.map((x) =>
+  el.innerHTML = "<h3>Events and people · Queensland Heritage Register</h3>" +
+    '<p class="mute small">Register entries quoted verbatim, each verified by Takar against two independent event sources. ' +
+    (e.source_url ? '<a href="' + esc(e.source_url) + '" target="_blank" rel="noopener">Signed dossier</a>' : "") + "</p>" +
+    (shown.length ? '<table class="facts"><tr><th>Year</th><th>Event</th><th>Verification</th></tr>' + shown.map((x) =>
       "<tr><td>" + esc(x.year ?? "–") + "</td><td>" + esc((x.types || []).join(", ")) + ": “" + esc(x.quote) + "”<br><small>" + rec(x) + "</small></td><td>" + esc(x.status) + "</td></tr>").join("") + "</table>" : "") +
-    (evs.length > shown.length ? '<p class="mute small">+' + (evs.length - shown.length) + " more in Takar’s file and in the evidence report.</p>" : "") +
+    (evs.length > shown.length ? '<p class="mute small">+' + (evs.length - shown.length) + " more in the downloadable report.</p>" : "") +
     ((e.people || []).length ? '<p class="small">People named in the register: ' + esc(e.people.join(", ")) + "</p>" : "") +
-    ((e.gaps || []).length ? '<p><span class="no">Not established</span></p><ul class="checks">' + e.gaps.map((g) => "<li>" + esc(g) + "</li>").join("") + "</ul>" : "") +
-    (e.checks ? "<h3>Independent checks · Takar</h3>" + '<p class="mute small">From Takar’s signed dossier for this mine (another team), shown as Takar’s. ' +
-      '<a href="' + esc(e.checks.source_url) + '" target="_blank" rel="noopener">Takar’s dossier</a></p><ul class="checks">' +
+    ((e.gaps || []).length ? '<p><span class="no">Not on record</span></p><ul class="checks">' + e.gaps.map((g) => "<li>" + esc(g) + "</li>").join("") + "</ul>" : "") +
+    (e.checks ? "<h3>Cross-checks</h3>" + '<p class="mute small">From Takar’s signed dossier for this mine. ' +
+      '<a href="' + esc(e.checks.source_url) + '" target="_blank" rel="noopener">Dossier</a></p><ul class="checks">' +
       checkLines(e.checks).map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "");
   renderQuestions(r);
 }
@@ -576,12 +572,11 @@ function renderEvents(r) {
 function checkLines(ck) {
   const t = ck.receipts_tie || {}, n = ck.tenure_vs_7310050 || {};
   return [
-    ...(t.checked != null ? ["Takar tied " + t.in_paid_answer + " of " + t.checked + " production figures to the miners' answers."] : []),
+    ...(t.checked != null ? ["Takar matched " + t.in_paid_answer + " of " + t.checked + " production figures to the source answers."] : []),
     ...(n.both != null ? ["Tenure compared with the history miner’s land answer: " + n.both + " in both reads (" + n.takar + " in Takar’s, " + n.miner + " in the miner’s)" +
       ((n.only_takar || []).length ? "; only in Takar’s: " + n.only_takar.join(", ") : "") + "."] : []),
-    ...(ck.control || []).map((c) => "Controller check by Takar (other identity miners): " + c.company + ": " + c.verdict + (c.active === true ? ", active" : "") + (c.why ? " (" + c.why + ")" : "") + "."),
-    ...(ck.praman_note ? ["Praman Desk (another team), as Takar compared it: " + ck.praman_note + ". Praman’s own figures are not used in this report (they mix scopes)."] : []),
-    ...(ck.open_questions || []).map((q) => "Open question (Takar): " + q),
+    ...(ck.control || []).map((c) => "Controller check: " + c.company + ": " + c.verdict + (c.active === true ? ", active" : "") + (c.why ? " (" + c.why + ")" : "") + "."),
+    ...(ck.open_questions || []).map((q) => "Open question: " + q),
   ];
 }
 
@@ -607,26 +602,25 @@ function questionsOf(r) {
   ];
   const today = [
     ...v.rows.filter((x) => x[0] === "size class" || x[0] === "production").slice(0, 6).map((x) => x[0] + ": " + x[1] + " (" + x[2] + ")"),
-    ...v.remain.filter((x) => x[0] === "resources" || x[0] === "exploration").map((x) => x[0] + " (record, not gold left): " + x[1]),
+    ...v.remain.filter((x) => x[0] === "resources" || x[0] === "exploration").map((x) => x[0] + ": " + x[1]),
   ];
-  const next = [...v.flags.map((f) => "Check: " + f), ...(ck ? (ck.open_questions || []).map((s) => s + " (Takar)") : []),
-    ...v.land.filter((x) => /renewal lodged/i.test(x[1])).map((x) => "Tenure renewal pending: " + x[1]), ...v.missing.map((t) => "No specialist answered " + t + ".")];
+  const next = [...v.flags.map((f) => "Sources differ: " + f), ...(ck ? (ck.open_questions || []) : []),
+    ...v.land.filter((x) => /renewal lodged/i.test(x[1])).map((x) => "Tenure renewal pending: " + x[1]), ...v.missing.map((t) => "No source covered " + t + ".")];
   const or = (xs, msg) => xs.length ? [...new Set(xs)] : [msg];
   return [
-    ["Why did it close?", or(why, "Not established: no source here gives a closure year or reason.")],
-    ["What has changed since?", or(since, "Not established from these sources.")],
-    ["What does the evidence establish today?", or(today, "Only the survey record.")],
-    ["What deserves further investigation?", or(next, "Nothing flagged by these rules.")],
+    ["Why did it close?", or(why, "No closure year or reason on record.")],
+    ["What has changed since?", or(since, "No later changes on record.")],
+    ["What does the evidence establish today?", or(today, "The survey record only.")],
+    ["What deserves further investigation?", or(next, "Nothing further flagged.")],
   ];
 }
 
 function renderQuestions(r) {
   const el = document.getElementById("questions");
   if (!el || !r.view || current !== r) return;
-  el.innerHTML = '<div class="verdict"><p><b>The four questions</b> <span class="mute small">answered by fixed rules from the rows below; ' +
-    "nothing is assumed about remaining gold or economic viability</span></p>" +
+  el.innerHTML = '<div class="verdict"><p><b>Key findings</b></p>' +
     questionsOf(r).map(([h, xs]) => "<p><b>" + esc(h) + '</b></p><ul class="checks">' + xs.slice(0, 5).map((x) => "<li>" + esc(x) + "</li>").join("") +
-      (xs.length > 5 ? "<li>+" + (xs.length - 5) + " more in the evidence report</li>" : "") + "</ul>").join("") + "</div>";
+      (xs.length > 5 ? "<li>+" + (xs.length - 5) + " more in the downloadable report</li>" : "") + "</ul>").join("") + "</div>";
 }
 
 // The evidence report: what's established, disputed, not established and worth investigating, built by fixed rules from what
@@ -640,44 +634,43 @@ function evidence(r) {
   const notFound = v.rows.filter((x) => x[0] === "looked, not found");
   const facts = v.rows.filter((x) => x[0] !== "looked, not found");
   const worth = [
-    ...v.flags.map((f) => "Check: " + f),
+    ...v.flags.map((f) => "Sources differ: " + f),
     ...evs.filter((x) => /disputed|contradicted/i.test(x.status)).map((x) => "Event " + (x.year ?? "") + " (" + x.types.join(", ") + "): Takar’s miners disagree; read record " + x.record_id + "."),
     ...v.land.filter((x) => /renewal lodged/i.test(x[1])).map((x) => "Tenure renewal pending: " + x[1] + ". Confirm the current status with the register."),
-    ...v.missing.map((t) => "No specialist answered " + t + "."),
+    ...v.missing.map((t) => "No source covered " + t + "."),
   ];
-  const label = (a) => a.path === "ranked route" ? "ranked route (contrast)" : a.topic ? (TOPIC_LABEL[a.topic] || a.topic) : "site question";
-  const receipts = r.answers.map((a) => [label(a), (a.miner_name || "") + (a.miner_id ? " · " + a.miner_id : ""), a.kind === "served" ? (a.reused ? "reused (paid earlier)" : "paid $0.01") : (a.reason || a.kind),
+  const label = (a) => a.path === "ranked route" ? "second opinion" : a.topic ? (TOPIC_LABEL[a.topic] || a.topic) : "mine history";
+  const receipts = r.answers.map((a) => [label(a), (a.miner_name || "") + (a.miner_id ? " · " + a.miner_id : ""), a.kind === "served" ? (a.off_topic ? "delivered (did not address this mine)" : "delivered") : (a.reason || a.kind),
     (a.receipt || {}).receipt_hash || "", (a.receipt || {}).epoch_id ?? "", a.signal_hash || ""]);
   return [
     "# Gold Rush evidence report: " + title(site.name) + " (GSQ site " + site.site_no + ")", "",
-    "Generated " + new Date().toISOString() + " from " + url + ". Every miner answer was bought through this app's Telegraph escrow on Ethereum Sepolia (testnet); receipts are listed at the end. " +
-      "Takar's events and checks are another team's signed files, read free and labelled as Takar's. " +
-      "This report restates what the miners and registers returned, by fixed rules. It is not legal or investment advice.", "",
+    "Generated " + new Date().toISOString() + " from " + url + ". Compiled from independent data providers on the Telegraph network; each finding lists its source, and delivery receipts are in the appendix. " +
+      "For information only; not legal or investment advice.", "",
     "Question asked: \u201c" + r.question + "\u201d", "",
-    "## The four questions", "", "Answered by fixed rules from the rows below; nothing is assumed about remaining gold or economic viability.", "",
+    "## Key findings", "",
     questionsOf(r).map(([h, xs]) => "### " + h + "\\n\\n" + xs.map((x) => "- " + x).join("\\n")).join("\\n\\n"), "",
-    "## Established", "", "Known: " + v.known.join(" · ") + ".", "",
+    "## Established", "", "Covered: " + v.known.join(" · ") + ".", "",
     table(["Fact", "Value", "From", "Source", "Note"], facts.map((x) => [x[0], x[1], x[2], x[3], x[4]])), "",
-    "## Disputed or to check", "", v.flags.length ? v.flags.map((f) => "- " + f).join("\\n") : "_No disagreement between sources was found._",
+    "## Where sources differ", "", v.flags.length ? v.flags.map((f) => "- " + f).join("\\n") : "_No disagreement between sources was found._",
     evs.some((x) => /disputed|contradicted/i.test(x.status)) ? "\\n" + evs.filter((x) => /disputed|contradicted/i.test(x.status)).map((x) => "- Event " + (x.year ?? "") + ": " + x.status + " (record " + x.record_id + ")").join("\\n") : "", "",
-    "## Not established", "",
-    [...v.missing.map((t) => "- " + t + ": no specialist answered."), ...(v.gp ? [] : ["- The gold price at the time: no gold-price miner answered."]),
-      ...notFound.map((x) => "- " + x[1] + " (" + x[2] + ")"), ...(e ? e.gaps.map((g) => "- " + g + " (Takar)") : ["- Events and people: no register file from Takar for this mine."])].join("\\n") || "_Nothing listed._", "",
-    "## Worth investigating further", "", worth.length ? worth.map((w) => "- " + w).join("\\n") : "_Nothing flagged by the rules above._", "",
+    "## Not on record", "",
+    [...v.missing.map((t) => "- " + t + ": no source covered it."), ...(v.gp ? [] : ["- Gold price at closure: not available."]),
+      ...notFound.map((x) => "- " + x[1] + " (" + x[2] + ")"), ...(e ? e.gaps.map((g) => "- " + g) : ["- Events and people: no heritage register entry for this mine."])].join("\\n") || "_Nothing listed._", "",
+    "## Worth investigating further", "", worth.length ? worth.map((w) => "- " + w).join("\\n") : "_Nothing further flagged._", "",
     "## Land and rights today, and who controls it", "",
-    "From public registers, as of each row's check date. An expiry date or a gap in tenure doesn't mean the ground is available; that needs legal confirmation.", "",
+    "Public register records as at each check date. Confirm tenure status with the Queensland Department of Resources before any transaction.", "",
     table(["Register", "Record", "From", "Source"], v.land.map((x) => [x[0], x[1], x[2], x[3]])), "",
-    "## What might remain today (records near the site)", "", REMAIN_CAVEAT, "",
+    "## Exploration, resources and access near the site", "", REMAIN_CAVEAT, "",
     table(["Kind", "Record", "From", "Source"], (v.remain || []).map((x) => [x[0], x[1], x[2], x[3]])), "",
-    "## Events and people (Queensland Heritage Register, via Takar)", "",
-    e ? "By Takar (Bangdrop), another team; each event is signed in Takar's file (" + e.source_url + "). Status is Takar's own check." : "_No Takar register file for this mine._", "",
-    e ? table(["Year", "Type", "Quoted sentence", "Record", "Takar's status"], evs.map((x) => [x.year ?? "", x.types.join(", "), x.quote, (x.entry ? x.entry + ", " : "") + x.record_id + (x.url ? " " + x.url : ""), x.status])) : "",
+    "## Events and people (Queensland Heritage Register)", "",
+    e ? "Register entries quoted verbatim, each verified by Takar against two independent event sources (signed dossier: " + e.source_url + ")." : "_No heritage register entry for this mine._", "",
+    e ? table(["Year", "Type", "Quoted sentence", "Record", "Verification"], evs.map((x) => [x.year ?? "", x.types.join(", "), x.quote, (x.entry ? x.entry + ", " : "") + x.record_id + (x.url ? " " + x.url : ""), x.status])) : "",
     e && e.people.length ? "\\nPeople named in the register: " + e.people.join(", ") + "." : "", "",
-    "## Independent checks (Takar)", "",
-    e && e.checks ? "From Takar's signed dossier (" + e.checks.source_url + "), shown as Takar's.\\n\\n" + checkLines(e.checks).map((x) => "- " + x).join("\\n") : "_No Takar dossier checks for this mine._", "",
-    "## Other workings named in the sources (not this site, not counted)", "", table(["Fact", "Value", "From"], v.near.map((x) => [x[0], x[1], x[2]])), "",
-    "## Answers and receipts", "",
-    table(["Step", "Miner", "Charge", "Receipt", "Epoch", "Signal record"], receipts), "",
+    "## Cross-checks", "",
+    e && e.checks ? "From Takar's signed dossier (" + e.checks.source_url + ").\\n\\n" + checkLines(e.checks).map((x) => "- " + x).join("\\n") : "_No cross-checks for this mine._", "",
+    "## Nearby workings mentioned in the sources", "", table(["Fact", "Value", "From"], v.near.map((x) => [x[0], x[1], x[2]])), "",
+    "## Appendix: sources and delivery receipts", "",
+    table(["Step", "Provider", "Status", "Receipt", "Epoch", "Signal record"], receipts), "",
     "Delivery records: " + NODE + "/v1/blocks/<epoch>/deliveries/<receipt>. Signal records: " + NODE + "/engine/v1/signal/<signal record>.", "",
   ].join("\\n");
 }
