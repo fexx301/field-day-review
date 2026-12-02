@@ -316,6 +316,14 @@ class VerifyRouteTests(unittest.TestCase):
             status, body, _ = get(address, CLAIM)
         self.assertEqual((status, body["code"]), (422, "place_not_found"))
 
+    def test_unknown_place_logs_the_refused_name_only(self):
+        with RunningForecastServer(make_service(FakeUpstream(places=()))) as address:
+            with self.assertLogs("oathcast.service", level="WARNING") as captured:
+                status, _, _ = get(address, {**CLAIM, "location": "Nowhere-" + "x" * 100})
+        self.assertEqual(status, 422)
+        records = [json.loads(line.split(":", 2)[2]) for line in captured.output if "forecast_request_refused" in line]
+        self.assertEqual(records[0]["refused_place"], ("Nowhere-" + "x" * 100)[:80])
+
     def test_upstream_failure_is_502(self):
         with RunningForecastServer(make_service(FakeUpstream(fail=True))) as address:
             status, body, _ = get(address, CLAIM)
