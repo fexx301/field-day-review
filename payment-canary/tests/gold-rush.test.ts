@@ -5,7 +5,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { DIAMOND } from "../src/escrow.js";
 import { InputError, Ledger } from "../src/field-day.js";
 import { PAGE } from "../src/gold-rush-page.js";
-import { controllerFacts, GoldRush, intentOf, keyWord, structured, questionFor, isCompany, siteHolder, specialistsFrom, takarChecks, takarEvents, topicsCovered } from "../src/gold-rush.js";
+import { controllerFacts, sameCompany, GoldRush, intentOf, keyWord, structured, questionFor, isCompany, siteHolder, specialistsFrom, takarChecks, takarEvents, topicsCovered } from "../src/gold-rush.js";
 
 // Throwaway key from the viem/anvil test set; never funded.
 const account = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
@@ -391,6 +391,37 @@ describe("who controls it today", () => {
     const again = await app.ask({ site_no: 38940, miner: "5300", topic: "controller" }, "ip");
     expect(again.body.reused).toBe(true); // reused, not paid twice
     expect(bodies).toHaveLength(3);
+  });
+
+  it("falls back to the ASIC register (6314, AU) when Counterproof finds no entity, and never takes a same-name company from another country (2 Dec)", async () => {
+    expect(sameCompany("Kidston Gold Mines Pty Ltd", "KIDSTON GOLD MINES PTY. LIMITED")).toBe(true);
+    expect(sameCompany("JUBILEE METALS GROUP PLC", "JUBILEE METALS LIMITED")).toBe(false);
+    const ukPlc = { found: true, legal_name: "JUBILEE METALS GROUP PLC", lei: "2138002XB5DB3B87SH92", jurisdiction: "GB" };
+    expect(controllerFacts("controller", ukPlc, "CITIGOLD CORPORATION LIMITED")).toEqual({ not_found: ["no registered entity found for the tenure holder CITIGOLD CORPORATION LIMITED"] });
+    const asic = { found: true, legal_name: "CITIGOLD CORPORATION LIMITED", abn: "50155231619", acn: "155231619", jurisdiction: "AU", registration_status: "REGD", source: "Australian ASIC Company Register (data.gov.au)" };
+    const bodies: { url: string; body: { intent: string; params: Record<string, unknown> } }[] = [];
+    let n = 0;
+    const SIG: Record<string, unknown> = {};
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      if (url.includes("arcgis")) return json(200, GSQ_ROWS);
+      if (url.includes("/api/miners")) return json(200, [...CATALOGUE, NFT]);
+      if (url.includes("/engine/v1/signal/")) return json(200, { payload: { response: SIG[url.split("/").pop()!] } });
+      if (!(init?.headers as Record<string, string>)?.["X-PAYMENT"]) return json(402, CHALLENGE);
+      const body = JSON.parse(String(init!.body));
+      bodies.push({ url, body });
+      const id = url.split("/").pop()!, hash = "0x" + (++n).toString(16).padStart(64, "0");
+      SIG[hash] = id === "5300" ? { found: false } : id === "6314" ? asic : id === "5298" ? SCREEN : body.params.question?.startsWith("Land") ? LAND : { answer: "x" };
+      const receipt = Buffer.from(JSON.stringify({ receipt_hash: `0x${n}`, epoch_id: 44, miner: id })).toString("base64");
+      return json(200, { signal_hash: hash, miner_id: id, miner_name: id, result: { answer: "ok" } }, { "X-PAYMENT-RESPONSE": receipt });
+    }) as unknown as typeof fetch;
+    const app = new GoldRush(new Ledger(null), account, { maxCalls: 20, maxPerDay: 20, maxPerIpHour: 20 }, fetchFn, () => 1_800_000_000_000);
+    await app.ask({ site_no: 38940, miner: "6147", topic: "land" }, "ip");
+    const who = await app.ask({ site_no: 38940, miner: "5300", topic: "controller" }, "ip");
+    expect(bodies[2]).toMatchObject({ url: expect.stringMatching(/\/ask\/6314$/), body: { intent: "CORPORATE_REGISTRY_LOOKUP_GENERAL", params: { company: "CITIGOLD CORPORATION LIMITED", jurisdiction: "AU" } } });
+    expect((who.body.facts as { controller_identity: Record<string, unknown>[] }).controller_identity[0])
+      .toMatchObject({ record_id: "ABN 50155231619 · ACN 155231619", status: "REGD", source_url: "https://abr.business.gov.au/ABN/View?abn=50155231619" });
+    await app.ask({ site_no: 38940, miner: "5298", topic: "screen" }, "ip");
+    expect(bodies[3].body.params).toEqual({ name: "CITIGOLD CORPORATION LIMITED" });
   });
 });
 
