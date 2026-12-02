@@ -184,6 +184,7 @@ describe("review fixes (Astra, 2026-11-21)", () => {
     }) as unknown as typeof fetch;
     const app = new GoldRush(new Ledger(null), account, { maxCalls: 10, maxPerDay: 10, maxPerIpHour: 10 }, fetchFn, () => 1_800_000_000_000);
     expect((await app.ask({ site_no: 38940, miner: "ranked" }, "ip")).body.off_topic).toBe(true);
+    expect((await app.ask({ site_no: 38940, miner: "ranked" }, "ip")).body).toMatchObject({ reused: true, off_topic: true }); // reused answers too
     expect((await app.ask({ site_no: 38940, miner: "64176" }, "ip")).body.off_topic).toBeUndefined();
   });
 

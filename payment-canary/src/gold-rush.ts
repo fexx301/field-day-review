@@ -528,7 +528,8 @@ export class GoldRush {
       const ctl = Boolean(topic && CONTROLLER[topic]);
       const asked = String(cached.question ?? "").replace(/^(Registered identity|Sanctions screen) of /, "");
       if (cached.signal_hash && (!facts || ctl)) { const r = await this.rawResponse(cached.signal_hash); facts = ctl ? controllerFacts(topic!, r, asked) ?? facts : structured(r); }
-      return { ...cached, facts, type: undefined, reused: true, topics: topicsOf(String(cached.answer ?? ""), facts, site.name, topic) };
+      return { ...cached, facts, type: undefined, reused: true, topics: topicsOf(String(cached.answer ?? ""), facts, site.name, topic),
+        ...(!topic && !namesSite(String(cached.answer ?? ""), site.name) ? { off_topic: true } : {}) };
     }
     // An earlier payment for this site and miner with no settled outcome may have been charged: never pay for it twice.
     // shortcut: it stays blocked until the ledger row is reconciled by hand; automate if timeouts become common.
