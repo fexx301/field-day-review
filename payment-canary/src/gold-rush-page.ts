@@ -112,7 +112,7 @@ th { color: var(--faint); font-weight: 600; font-size: 13px; }
 .run li { display: flex; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .run li small { color: var(--mute); overflow-wrap: anywhere; }
 .run .st { width: 18px; flex: none; text-align: center; font-weight: 800; color: var(--faint); }
-.run .busy .st { color: var(--gold); } .run .done .st { color: var(--ok); } .run .fail .st { color: var(--bad); } .run .skip .st { color: var(--faint); } .run li b::first-letter { text-transform: uppercase; }
+.run .busy .st { color: var(--gold); } .run .done .st { color: var(--ok); } .run .fail .st { color: var(--bad); } .run .skip .st { color: var(--faint); } .run li b { display: inline-block; } .run li b::first-letter { text-transform: uppercase; }
 .verdict { background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
 .verdict p { margin: 4px 0; font-size: 14px; } .verdict span { font-weight: 800; margin-right: 6px; }
 .warn { color: var(--gold); }
@@ -459,6 +459,11 @@ function renderReport(r) {
     // Any other rows (tenure, native title, events, people, ...): at most 6 per kind here, all of them in the JSON download.
     for (const [key, val] of Object.entries(f)) {
       if (HANDLED.has(key)) continue;
+      // A plain text field (e.g. 6147's years_worked_merged, date_notes since 2 Dec) is one row, not a list.
+      if (typeof val === "string" || typeof val === "number") {
+        if (String(val).trim()) rows.push([key === "years_worked_merged" ? "years worked" : key.replace(/_/g, " "), String(val), a.miner_name, "", ""]);
+        continue;
+      }
       const over = (x) => Number(x && x.relation === "contains_site_point");
       const ids = new Set(), items = arr(val).filter((x) => !x || !x.record_id || (!ids.has(x.record_id) && ids.add(x.record_id))).sort((p, q) => over(q) - over(p)), label = key === "gold_price_real" ? "gold price then vs today" : key.replace(/_/g, " ");
       const more = (items.length > 6 ? items.length - 6 : 0) + Number((f.omitted || {})[key] || 0);
@@ -468,11 +473,11 @@ function renderReport(r) {
         else if (here(x)) land.push([label, brief(x), a.miner_name, src(x), ""]);
         else near.push([label, x.entity + ": " + brief(x), a.miner_name, src(x), ""]);
       }
-      if (more) (REMAIN.has(key) ? remain : LAND.has(key) ? land : rows).push([label, "+" + more + " more nearby (full list in the miner's signal record)", a.miner_name, "", ""]);
+      if (more) (REMAIN.has(key) ? remain : LAND.has(key) ? land : rows).push([label, "+" + more + " more nearby (full list in the JSON download)", a.miner_name, "", ""]);
     }
     // What the miner looked for and couldn't source, stated by the miner rather than left blank.
     const nf = arr(f.not_found).map((x) => typeof x === "string" ? x : JSON.stringify(x));
-    if (nf.length) rows.push(["looked, not found", nf.join("; "), a.miner_name, "", ""]);
+    if (nf.length) rows.push(["not on record", nf.join("; "), a.miner_name, "", ""]);
     // Conflicts the miner found between its own sources: shown as reported, credited to that miner.
     for (const c of arr(f.conflicts)) if (/gold/i.test(String(c.field || "")) || !/copper|silver|lead|zinc/i.test(String(c.field || "")))
       // Values over different periods may both be right (e.g. 250 t to 1990 vs 262 t to 1981): say so rather than call it a contradiction.
@@ -631,8 +636,8 @@ function evidence(r) {
   const table = (head, rows) => rows.length ? ["| " + head.join(" | ") + " |", "|" + head.map(() => "---").join("|") + "|", ...rows.map((x) => "| " + x.map(cell).join(" | ") + " |")].join("\\n") : "_None._";
   const e = r.events && r.events.available ? r.events : null, evs = e ? byYear(e.events || []) : [];
   const site = r.site, url = location.origin + "/gold-rush#site=" + site.site_no;
-  const notFound = v.rows.filter((x) => x[0] === "looked, not found");
-  const facts = v.rows.filter((x) => x[0] !== "looked, not found");
+  const notFound = v.rows.filter((x) => x[0] === "not on record");
+  const facts = v.rows.filter((x) => x[0] !== "not on record");
   const worth = [
     ...v.flags.map((f) => "Sources differ: " + f),
     ...evs.filter((x) => /disputed|contradicted/i.test(x.status)).map((x) => "Event " + (x.year ?? "") + " (" + x.types.join(", ") + "): Takar’s miners disagree; read record " + x.record_id + "."),
