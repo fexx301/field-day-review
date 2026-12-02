@@ -382,7 +382,7 @@ export class GoldRush {
         const siteRows = await Promise.all(this.ledger.rows.filter((r) => r.type === "outcome" && r.kind === "served" && r.site_no === site.site_no && r.asked_miner && !r.topic)
           .map(async (r) => (r.facts || !r.signal_hash ? r : { ...r, facts: structured(await this.rawResponse(r.signal_hash)) })));
         const year = priceYear(siteRows, site);
-        if (topic === "price" && year === null) return { status: 200, body: { kind: "skipped", topic, miner_id: miner.id, miner_name: miner.name, path: "direct",
+        if ((topic === "price" || topic === "price_real") && year === null) return { status: 200, body: { kind: "skipped", topic, miner_id: miner.id, miner_name: miner.name, path: "direct",
           reason: "No closure or last-working year in this site's answers yet, so there's no year to price (nothing charged)." } };
         return { status: 200, body: { ...(await this.askOne(site, miner, EXTRA_TOPICS[topic].question(site, year ?? 0), ip, topic)), path: "direct" } };
       }
