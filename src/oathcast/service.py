@@ -214,7 +214,7 @@ def _log_request_refused(
     reason: str,
     query: str,
 ) -> None:
-    """Record a refused forecast request's shape, never its subject."""
+    """Record a refused forecast request's shape, never its subject (except an unresolved place name)."""
 
     record: dict[str, Any] = {
         "event": "forecast_request_refused",
@@ -224,6 +224,16 @@ def _log_request_refused(
         "reason": reason[:200],
         **_rejected_request_shape(query),
     }
+    if reason == "place_not_found":
+        # The one exception to "never its subject" (user-approved, 2 Dec 2026): Telegraph's scoring probe sent places we
+        # couldn't resolve (scored 0 in epochs 98 and 100), and the name is the only way to fix the resolver. Refusals only, 80 chars.
+        try:
+            params = parse_qs(query, keep_blank_values=True)
+            place = next((params[k][0] for k in ("location", "place", "city") if params.get(k)), None)
+            if place:
+                record["refused_place"] = place[:80]
+        except Exception:  # noqa: BLE001 - diagnostics must never break a response
+            pass
     LOGGER.warning(json.dumps(record, sort_keys=True, separators=(",", ":")))
 
 

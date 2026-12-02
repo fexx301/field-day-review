@@ -752,6 +752,11 @@ windows": no temperature was returned and the Miner scored `0`.
   `forecast_request_refused` record reports the request shape; neither log holds
   the caller's subject. Verified with a sentinel request: the token, the
   coordinates and the location name are all absent from the log.
+- **Exception from v22 (2 Dec 2026, user-approved):** a `place_not_found`
+  refusal also logs `refused_place`, the requested place text capped at 80
+  characters. Telegraph's scoring probe sent places the Miner could not
+  resolve (0 in epochs 98 and 100), and the name is the only way to fix the
+  resolver. No other refusal or answer logs its subject.
 - **Never `mv` over the bind-mounted Caddyfile.** It is mounted as a file, so the
   mount resolves to an inode at container creation and `mv` orphans it: the host
   gets the new config while the container keeps serving the old one, and both

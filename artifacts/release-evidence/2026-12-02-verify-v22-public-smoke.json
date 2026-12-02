@@ -1,0 +1,123 @@
+{
+  "authenticated_checks_skipped": false,
+  "base_url": "https://oathcastcourt.duckdns.org",
+  "checks": [
+    {
+      "name": "healthz",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "actual": "2026-12-02-verify-v22",
+      "expected": "2026-12-02-verify-v22",
+      "name": "release_id",
+      "ok": true
+    },
+    {
+      "actual": "9277d97d050a2c3f81e4dac1dfc901dceba3cdb114416b34843b49af80acb0db",
+      "expected": "9277d97d050a2c3f81e4dac1dfc901dceba3cdb114416b34843b49af80acb0db",
+      "name": "source_sha256",
+      "ok": true
+    },
+    {
+      "actual": "sha256:a778ecf6c033968af5a877557a2a11f0843c4bf0b194fd9960ace2a0d8f3668a",
+      "expected": "sha256:a778ecf6c033968af5a877557a2a11f0843c4bf0b194fd9960ace2a0d8f3668a",
+      "name": "image_digest",
+      "ok": true
+    },
+    {
+      "name": "readyz",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "accepting_new_receipts": true,
+      "bytes_headroom_percent": 97.159,
+      "name": "receipt_capacity",
+      "ok": true,
+      "reported": true,
+      "required": true,
+      "rows_headroom_percent": 99.316
+    },
+    {
+      "cached": false,
+      "name": "receipt_store_write",
+      "ok": true,
+      "probe": "sqlite_transactional_write",
+      "reported": true,
+      "required": true,
+      "rolled_back": true
+    },
+    {
+      "name": "unauthorized_rejected",
+      "ok": true,
+      "path": "/predict",
+      "status": 401
+    },
+    {
+      "event_id": "dev-lagos-2026-08-17-1500z",
+      "name": "authenticated_forecast",
+      "ok": true,
+      "path": "/predict",
+      "public_response_sha256": "ff5622ced36919f61a4d0c701d5ec31f5580967eb8543d7491b0cef68960afa4",
+      "receipt_sha256": "9f095877bd3d803034678fba7501fce9ba13b12af8910090a46e4e68a85b0faf",
+      "request_id": "smoke-release",
+      "status": 200
+    },
+    {
+      "canonical_path": "/v1/forecast/point",
+      "name": "canonical_path_parity",
+      "ok": true,
+      "public_response_sha256": "ff5622ced36919f61a4d0c701d5ec31f5580967eb8543d7491b0cef68960afa4",
+      "receipt_sha256": "9f095877bd3d803034678fba7501fce9ba13b12af8910090a46e4e68a85b0faf",
+      "registered_path": "/predict",
+      "status": 200
+    },
+    {
+      "event_id": "smoke-temperature-20261202T09z",
+      "expected_reference_time": "2026-12-02T09:00:00Z",
+      "forecast_hours": 24,
+      "hourly": "2t",
+      "name": "authenticated_temperature_window",
+      "ok": true,
+      "path": "/predict",
+      "public_response_sha256": "2ed6123bdaa559a4caf22a7d2c4b1d68d9844cd0b7a457e13bac5a84ac4d967e",
+      "receipt_sha256": "30d2d316c317560d428d81087d9568991551f6250a482a9b0087681d9979c200",
+      "request_id": "smoke-release-temperature",
+      "status": 200
+    },
+    {
+      "canonical_path": "/v1/forecast/point",
+      "name": "temperature_path_parity",
+      "ok": true,
+      "public_response_sha256": "2ed6123bdaa559a4caf22a7d2c4b1d68d9844cd0b7a457e13bac5a84ac4d967e",
+      "receipt_sha256": "30d2d316c317560d428d81087d9568991551f6250a482a9b0087681d9979c200",
+      "registered_path": "/predict",
+      "status": 200
+    }
+  ],
+  "ok": true,
+  "partial": false,
+  "question": {
+    "event_id": "dev-lagos-2026-08-17-1500z",
+    "forecast_cutoff": "2026-08-17T12:00:00Z",
+    "horizon_end": "2026-08-17T16:00:00Z",
+    "horizon_start": "2026-08-17T15:00:00Z",
+    "latitude": 6.5244,
+    "location_name": "Lagos",
+    "longitude": 3.3792,
+    "metric": "precipitation",
+    "operator": ">",
+    "precipitation_type": "measurable",
+    "spatial_semantics": "point",
+    "threshold_mm": 0.1,
+    "timezone": "UTC"
+  },
+  "release": {
+    "contract_version": "forecast_contract_v1",
+    "image_digest": "sha256:a778ecf6c033968af5a877557a2a11f0843c4bf0b194fd9960ace2a0d8f3668a",
+    "release_id": "2026-12-02-verify-v22",
+    "source_sha256": "9277d97d050a2c3f81e4dac1dfc901dceba3cdb114416b34843b49af80acb0db"
+  },
+  "release_id": "2026-12-02-verify-v22"
+}
