@@ -158,7 +158,7 @@ footer strong { color: var(--mute); }
   directly. Who controls the ground today comes from Counterproof's identity and sanctions Miners
   (B2B_IDENTITY_ENRICHMENT_GENERAL, SANCTIONS_SCREENING_MATCH_GENERAL), asked directly for companies only. Events, people
   and independent checks are Takar's signed files (another Season II team), read free from its site and labelled as
-  Takar's; they aren't bought through Telegraph. <strong>Disclosure:</strong> this app is run by the OathCast team, which also runs Miner 64176, one of the
+  Takar's; they aren't bought through Telegraph. <strong>Disclosure:</strong> this app is run by the OathCast team, which also runs Miner 6131, one of the
   specialists, so those calls are related-party.</p>
   <p><strong>Proof.</strong> The escrow rail has no blockchain transaction per answer: each call is charged to the app's
   escrow and settled at the epoch close. Its proof is the receipt and the node's delivery record (linked on each
@@ -478,7 +478,7 @@ function renderReport(r) {
   const card = (a) => {
     const head = '<div class="who">' + esc(a.miner_name || "—") + (a.miner_id ? " · " + esc(a.miner_id) : "") +
       '<span class="tag">' + esc(a.topic ? TOPIC_LABEL[a.topic] || a.topic : a.path) + "</span>" + (a.reused ? '<span class="tag">reused, no new charge</span>' : "") +
-      (a.miner_id === "64176" ? '<span class="tag">run by the OathCast team</span>' : "") + "</div>" +
+      (a.miner_id === "6131" || a.miner_id === "64176" ? '<span class="tag">run by the OathCast team</span>' : "") + "</div>" +
       (a.topic ? '<p class="mute small">Asked: “' + esc(a.question || "") + "”</p>" :
         a.question && a.question !== r.question ? '<p class="mute small">Asked earlier with different wording: “' + esc(a.question) + "”</p>" : "");
     if (a.kind !== "served") return '<div class="card">' + head + '<p class="no small">' + esc(a.reason || a.kind) + "</p></div>";
@@ -544,7 +544,7 @@ function checkLines(ck) {
   const t = ck.receipts_tie || {}, n = ck.tenure_vs_7310050 || {};
   return [
     ...(t.checked != null ? ["Takar tied " + t.in_paid_answer + " of " + t.checked + " production figures to the miners' answers."] : []),
-    ...(n.both != null ? ["Tenure compared with 7310050’s land answer: " + n.both + " in both reads (" + n.takar + " in Takar’s, " + n.miner + " in 7310050’s)" +
+    ...(n.both != null ? ["Tenure compared with the history miner’s land answer: " + n.both + " in both reads (" + n.takar + " in Takar’s, " + n.miner + " in the miner’s)" +
       ((n.only_takar || []).length ? "; only in Takar’s: " + n.only_takar.join(", ") : "") + "."] : []),
     ...(ck.control || []).map((c) => "Controller check by Takar (other identity miners): " + c.company + ": " + c.verdict + (c.active === true ? ", active" : "") + (c.why ? " (" + c.why + ")" : "") + "."),
     ...(ck.praman_note ? ["Praman Desk (another team), as Takar compared it: " + ck.praman_note + ". Praman’s own figures are not used in this report (they mix scopes)."] : []),

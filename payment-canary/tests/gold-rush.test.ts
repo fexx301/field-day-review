@@ -140,6 +140,19 @@ describe("review fixes (Astra, 2026-11-21)", () => {
     expect(ranked.body.kind).toBe("served");
   });
 
+  it("reuses an answer paid for under a miner's retired YAML ID once the node lists its registration ID (2 Dec)", async () => {
+    const w = world();
+    const renumbered = CATALOGUE.map((m) => (m.id === "64176" ? { ...m, id: "6131" } : m));
+    const fetchFn = (async (url: string, init?: RequestInit) => url.includes("/api/miners") ? json(200, renumbered) : w.fetchFn(url, init)) as unknown as typeof fetch;
+    const ledger = new Ledger(null);
+    ledger.append({ type: "outcome", at: new Date(1_800_000_000_000).toISOString(), id: "gr-0", kind: "served", site_no: 38940, site_name: "MOUNT LEYSHON",
+      asked_miner: "64176", miner_id: "64176", miner_name: "OathCast Queensland Gold Mines", answer: "Mount Leyshon closed in 2002.", facts: {} });
+    const app = new GoldRush(ledger, account, { maxCalls: 10, maxPerDay: 10, maxPerIpHour: 10 }, fetchFn, () => 1_800_000_000_000);
+    const r = await app.ask({ site_no: 38940, miner: "6131" }, "ip");
+    expect(r.body.reused).toBe(true);
+    expect(w.paidCount()).toBe(0);
+  });
+
   it("counts a topic only from facts about this mine, not a neighbouring working", async () => {
     const { factTopics, aboutSite } = await import("../src/gold-rush.js");
     const facts = { ownership: [{ owner: "Brilliant Deep Levels GM Co", entity: "Brilliant Deeps" }],
@@ -227,24 +240,24 @@ describe("gold price step", () => {
     const asked: string[] = [];
     const w = world();
     const fetchFn = (async (url: string, init?: RequestInit) => {
-      if (url.includes("/api/miners")) return json(200, [...CATALOGUE, { id: "7310050", name: "Gold Rush Queensland Mine History", description: "Queensland gold mines history", supported_intents: ["RESEARCH_QUERY_GENERAL"], activation_status: "active" }]);
+      if (url.includes("/api/miners")) return json(200, [...CATALOGUE, { id: "6147", name: "Gold Rush Queensland Mine History", description: "Queensland gold mines history", supported_intents: ["RESEARCH_QUERY_GENERAL"], activation_status: "active" }]);
       if (url.includes("/engine/v1/signal/")) return json(200, { payload: { response: { answer: "x", tenure: [{ holder: "Citigold", permit: "ML 10208", checked_at: "2026-11-21" }], events: [{ year: 1917, what: "flood" }] } } });
       if (init?.body) asked.push(JSON.parse(String(init.body)).params.question);
-      if (url.endsWith("/ask/7310050") && (init?.headers as Record<string, string>)?.["X-PAYMENT"]) {
-        const r = await w.fetchFn(url.replace("7310050", "64176"), init);
+      if (url.endsWith("/ask/6147") && (init?.headers as Record<string, string>)?.["X-PAYMENT"]) {
+        const r = await w.fetchFn(url.replace("6147", "64176"), init);
         return r;
       }
       return w.fetchFn(url, init);
     }) as unknown as typeof fetch;
     const app = new GoldRush(new Ledger(null), account, { maxCalls: 20, maxPerDay: 20, maxPerIpHour: 20 }, fetchFn, () => 1_800_000_000_000);
     const plan = await app.plan({ site_no: 38940 });
-    expect((plan.body.steps as { miner: string; topic?: string }[]).filter((s) => s.miner === "7310050").map((s) => s.topic))
+    expect((plan.body.steps as { miner: string; topic?: string }[]).filter((s) => s.miner === "6147").map((s) => s.topic))
       .toEqual([undefined, "price", "price_real", "land", "remain"]);
-    const t = await app.ask({ site_no: 38940, miner: "7310050", topic: "land" }, "ip");
+    const t = await app.ask({ site_no: 38940, miner: "6147", topic: "land" }, "ip");
     expect(asked).toContain("Land and rights at Mount Leyshon (site 38940)");
     expect(t.body.topics).toEqual({ "land and rights": true });
     expect(Object.keys(t.body.facts as object)).toEqual(["tenure", "events"]); // a new field (events) is kept too
-    const r = await app.ask({ site_no: 38940, miner: "7310050", topic: "remain" }, "ip");
+    const r = await app.ask({ site_no: 38940, miner: "6147", topic: "remain" }, "ip");
     expect(asked).toContain("What might remain at Mount Leyshon (site 38940)");
     expect(r.body.topics).toEqual({ "what might remain today": false }); // this fake answer has none of the four layers
   });
@@ -272,7 +285,7 @@ describe("gold price step", () => {
 });
 
 describe("who controls it today", () => {
-  const NFT = { id: "7310050", name: "Gold Rush Queensland Mine History", description: "Queensland gold mines history", supported_intents: ["RESEARCH_QUERY_GENERAL"], activation_status: "active" };
+  const NFT = { id: "6147", name: "Gold Rush Queensland Mine History", description: "Queensland gold mines history", supported_intents: ["RESEARCH_QUERY_GENERAL"], activation_status: "active" };
   const LAND = { answer: "land", tenure: [
     { layer: "Exploration permit for mineral (EPM)", holders: ["CITIGOLD CORPORATION LIMITED"], relation: "contains_site_point" },
     { layer: "Mining lease (ML)", holders: ["OTHER MINING PTY LTD"], relation: "within_buffer" },
@@ -304,7 +317,7 @@ describe("who controls it today", () => {
     expect(siteHolder(null)).toBeNull();
   });
 
-  it("asks 731005 for the holder's registered entity, then 731002 to screen that entity, each on its own intent with its canonical params, only after a land answer", async () => {
+  it("asks 5300 for the holder's registered entity, then 5298 to screen that entity, each on its own intent with its canonical params, only after a land answer", async () => {
     const bodies: { url: string; body: { intent: string; params: Record<string, unknown> } }[] = [];
     let n = 0;
     const SIG: Record<string, unknown> = {};
@@ -316,7 +329,7 @@ describe("who controls it today", () => {
       const body = JSON.parse(String(init!.body));
       bodies.push({ url, body });
       const id = url.split("/").pop()!, hash = "0x" + (++n).toString(16).padStart(64, "0");
-      SIG[hash] = id === "731005" ? IDENTITY : id === "731002" ? SCREEN : body.params.question?.startsWith("Land") ? LAND : { answer: "x" };
+      SIG[hash] = id === "5300" ? IDENTITY : id === "5298" ? SCREEN : body.params.question?.startsWith("Land") ? LAND : { answer: "x" };
       const receipt = Buffer.from(JSON.stringify({ receipt_hash: `0x${n}`, epoch_id: 44, miner: id })).toString("base64");
       return json(200, { signal_hash: hash, miner_id: id, miner_name: id, result: { answer: "ok" } }, { "X-PAYMENT-RESPONSE": receipt });
     }) as unknown as typeof fetch;
@@ -324,23 +337,23 @@ describe("who controls it today", () => {
     const steps = (await app.plan({ site_no: 38940 })).body.steps as { miner: string; topic?: string }[];
     expect(steps.map((s) => s.topic ?? s.miner).slice(-5)).toEqual(["land", "remain", "controller", "screen", "ranked"]);
 
-    const early = await app.ask({ site_no: 38940, miner: "731005", topic: "controller" }, "ip");
+    const early = await app.ask({ site_no: 38940, miner: "5300", topic: "controller" }, "ip");
     expect(early.body.kind).toBe("skipped"); // no land answer yet: nobody to look up, nothing paid
     expect(bodies).toHaveLength(0);
-    await expect(app.ask({ site_no: 38940, miner: "731005", topic: "screen" }, "ip")).rejects.toBeInstanceOf(InputError);
+    await expect(app.ask({ site_no: 38940, miner: "5300", topic: "screen" }, "ip")).rejects.toBeInstanceOf(InputError);
 
-    await app.ask({ site_no: 38940, miner: "7310050", topic: "land" }, "ip");
-    const who = await app.ask({ site_no: 38940, miner: "731005", topic: "controller" }, "ip");
-    expect(bodies[1]).toMatchObject({ url: expect.stringMatching(/\/ask\/731005$/), body: { intent: "B2B_IDENTITY_ENRICHMENT_GENERAL", params: { company: "CITIGOLD CORPORATION LIMITED" } } });
+    await app.ask({ site_no: 38940, miner: "6147", topic: "land" }, "ip");
+    const who = await app.ask({ site_no: 38940, miner: "5300", topic: "controller" }, "ip");
+    expect(bodies[1]).toMatchObject({ url: expect.stringMatching(/\/ask\/5300$/), body: { intent: "B2B_IDENTITY_ENRICHMENT_GENERAL", params: { company: "CITIGOLD CORPORATION LIMITED" } } });
     expect(who.body.topics).toEqual({ "who controls it today": true });
     expect((who.body.facts as { controller_identity: Record<string, unknown>[] }).controller_identity[0])
       .toMatchObject({ record_id: "LEI 529900C4YHWJ2XJ8A350", status: "ACTIVE", jurisdiction: "AU", source_url: "https://search.gleif.org/#/record/529900C4YHWJ2XJ8A350" });
 
-    const screen = await app.ask({ site_no: 38940, miner: "731002", topic: "screen" }, "ip");
+    const screen = await app.ask({ site_no: 38940, miner: "5298", topic: "screen" }, "ip");
     expect(bodies[2].body).toEqual({ intent: "SANCTIONS_SCREENING_MATCH_GENERAL", params: { name: "CITIGOLD CORPORATION LIMITED" } }); // the intent's canonical params only
     expect((screen.body.facts as { controller_screen: Record<string, unknown>[] }).controller_screen[0]).toMatchObject({ status: "CLEAR", lists: "US 2026-11-09, UK 2026-11-10 (official lists as published; not ownership or adverse media)" });
 
-    const again = await app.ask({ site_no: 38940, miner: "731005", topic: "controller" }, "ip");
+    const again = await app.ask({ site_no: 38940, miner: "5300", topic: "controller" }, "ip");
     expect(again.body.reused).toBe(true); // reused, not paid twice
     expect(bodies).toHaveLength(3);
   });
@@ -379,8 +392,8 @@ describe("review fixes (Neon, 2026-11-24)", () => {
   it("names the holder on a reused controller row and labels each ledger row with its intent", () => {
     expect((controllerFacts("controller", { legal_name: "X LTD", lei: "529900C4YHWJ2XJ8A350" }, "") as { controller_identity: { relation: string }[] })
       .controller_identity[0].relation).toBe("registered entity of the tenure holder over the site point");
-    expect(intentOf("731005")).toBe("B2B_IDENTITY_ENRICHMENT_GENERAL");
-    expect(intentOf("731002")).toBe("SANCTIONS_SCREENING_MATCH_GENERAL");
+    expect(intentOf("5300")).toBe("B2B_IDENTITY_ENRICHMENT_GENERAL");
+    expect(intentOf("5298")).toBe("SANCTIONS_SCREENING_MATCH_GENERAL");
     expect(intentOf("64176")).toBe("RESEARCH_QUERY_GENERAL");
   });
 });
