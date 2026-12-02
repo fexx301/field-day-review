@@ -139,7 +139,9 @@ export function keyWord(name: string): string {
 // A topic counts only in a sentence that names this mine and doesn't say the fact is missing.
 export function topicsCovered(answer: string, siteName = ""): Record<string, boolean> {
   const key = siteName ? keyWord(siteName) : "";
-  const kept = answer.split(/(?<=[.;!?])\s+/)
+  // A miner repeating our question (quoted or not) hasn't answered it: an off-topic answer echoed it and scored all three (2 Dec).
+  const own = answer.replace(/"[^"]*"|“[^”]*”/g, " ").replace(/Tell me about the [^:]*: who owned it, how much gold it produced, and when and why it closed\.?/gi, " ");
+  const kept = own.split(/(?<=[.;!?])\s+/)
     .filter((s) => !SAYS_MISSING.test(s) && (!key || s.toUpperCase().includes(key))).join(" ");
   return Object.fromEntries(Object.entries(TOPICS).map(([k, re]) => [k, re.test(kept)]));
 }
