@@ -157,6 +157,36 @@ describe("review fixes (Astra, 2026-11-21)", () => {
     expect(w.paidCount()).toBe(0);
   });
 
+  it("pays once when the same question is asked twice at the same time (2 Dec)", async () => {
+    const w = world();
+    const app = new GoldRush(new Ledger(null), account, { maxCalls: 10, maxPerDay: 10, maxPerIpHour: 10 }, w.fetchFn, () => 1_800_000_000_000);
+    const [a, b] = await Promise.all([app.ask({ site_no: 38940, miner: "64176" }, "ip"), app.ask({ site_no: 38940, miner: "64176" }, "ip")]);
+    expect([a.body.kind, b.body.kind]).toEqual(["served", "served"]);
+    expect([a.body.reused, b.body.reused].filter(Boolean)).toEqual([true]);
+    expect(w.paidCount()).toBe(1);
+  });
+
+  it("can't pass the call cap with concurrent asks (2 Dec)", async () => {
+    const w = world();
+    const app = new GoldRush(new Ledger(null), account, { maxCalls: 1, maxPerDay: 10, maxPerIpHour: 10 }, w.fetchFn, () => 1_800_000_000_000);
+    const rs = await Promise.all([app.ask({ site_no: 38940, miner: "64176" }, "ip"), app.ask({ site_no: 38940, miner: "ranked" }, "ip")]);
+    expect(rs.map((r) => r.body.kind).sort()).toEqual(["served", "skipped"]);
+    expect(w.paidCount()).toBe(1);
+  });
+
+  it("flags a site answer that never names the mine as off-topic", async () => {
+    const w = world();
+    const fetchFn = (async (url: string, init?: RequestInit) => {
+      const r = await w.fetchFn(url, init);
+      if (!url.endsWith("/engine/v1/ask") || r.status !== 200) return r;
+      const body = await r.json();
+      return json(200, { ...body, result: { answer: 'Research synthesis for "Tell me about the Mount Leyshon gold mine": The history of geomagnetism began around 1000.' } });
+    }) as unknown as typeof fetch;
+    const app = new GoldRush(new Ledger(null), account, { maxCalls: 10, maxPerDay: 10, maxPerIpHour: 10 }, fetchFn, () => 1_800_000_000_000);
+    expect((await app.ask({ site_no: 38940, miner: "ranked" }, "ip")).body.off_topic).toBe(true);
+    expect((await app.ask({ site_no: 38940, miner: "64176" }, "ip")).body.off_topic).toBeUndefined();
+  });
+
   it("counts a topic only from facts about this mine, not a neighbouring working", async () => {
     const { factTopics, aboutSite } = await import("../src/gold-rush.js");
     const facts = { ownership: [{ owner: "Brilliant Deep Levels GM Co", entity: "Brilliant Deeps" }],

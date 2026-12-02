@@ -268,7 +268,10 @@ async function investigate(s) {
     // Takar's events and people (another team, free): fetched alongside the paid asks, rendered when it lands.
     const mine = run;
     const eventsLoaded = fetch(BASE + "api/events?site_no=" + s.site_no).then((x) => x.json()).then((e) => { if (current === mine) { mine.events = e; renderEvents(mine); } }).catch(() => {});
-    for (let i = 0; i < plan.steps.length; i++) {
+    // Three waves: steps that need nothing earlier go together; the price steps need a closure year from the site answers,
+    // the company lookup needs the land answer, and the sanctions screen needs the company.
+    const wave = (st) => st.topic === "screen" ? 2 : st.topic === "price" || st.topic === "price_real" || st.topic === "controller" ? 1 : 0;
+    const step = async (i) => {
       if (current !== run) return; // the user moved on: don't pay for the rest of this run
       const st = plan.steps[i], row = document.getElementById("step-" + i);
       row.className = "busy"; row.querySelector(".st").textContent = "◌"; row.querySelector("small").textContent = "asking through Telegraph…";
@@ -279,15 +282,21 @@ async function investigate(s) {
         if (!res.ok) a = { kind: "refused", reason: a.error, miner_name: st.miner_name, path: st.path };
       } catch { a = { kind: "refused", reason: "The request failed.", miner_name: st.miner_name, path: st.path }; }
       if (current !== run) return;
+      a.step = i;
       run.answers.push(a);
+      run.answers.sort((x, y) => x.step - y.step); // plan order, whichever lands first
       const rc = a.receipt || {};
       row.className = a.kind === "served" ? "done" : "fail";
       row.querySelector(".st").textContent = a.kind === "served" ? "✓" : "✕";
       row.querySelector("small").textContent = a.kind === "served"
-        ? (a.reused ? "answered · from an earlier run" : "answered") + (rc.receipt_hash ? " · receipt " + rc.receipt_hash.slice(0, 10) + "…" : "") +
+        ? (a.reused ? "answered · from an earlier run" : "answered") + (a.off_topic ? " · doesn't mention this mine" : "") + (rc.receipt_hash ? " · receipt " + rc.receipt_hash.slice(0, 10) + "…" : "") +
           (a.path === "ranked route" && a.miner_name ? " · router picked " + a.miner_name : "")
         : (a.reason || a.kind);
       renderReport(run);
+    };
+    for (const w of [0, 1, 2]) {
+      await Promise.all(plan.steps.map((st, i) => (wave(st) === w ? step(i) : null)));
+      if (current !== run) return;
     }
     await Promise.race([eventsLoaded, new Promise((ok) => setTimeout(ok, 8000))]); // so a download includes Takar's files
     if (current !== run) return;
@@ -477,7 +486,7 @@ function renderReport(r) {
     '<p class="mute small">Known and missing count specialist answers only (the ranked-route answer is for contrast). Topics without structured facts come from a keyword check of sentences that name the mine; read the answers below.</p>';
   const card = (a) => {
     const head = '<div class="who">' + esc(a.miner_name || "—") + (a.miner_id ? " · " + esc(a.miner_id) : "") +
-      '<span class="tag">' + esc(a.topic ? TOPIC_LABEL[a.topic] || a.topic : a.path) + "</span>" + (a.reused ? '<span class="tag">reused, no new charge</span>' : "") +
+      '<span class="tag">' + esc(a.topic ? TOPIC_LABEL[a.topic] || a.topic : a.path) + "</span>" + (a.reused ? '<span class="tag">reused, no new charge</span>' : "") + (a.off_topic ? '<span class="tag warn">doesn’t mention this mine</span>' : "") +
       (a.miner_id === "6131" || a.miner_id === "64176" ? '<span class="tag">run by the OathCast team</span>' : "") + "</div>" +
       (a.topic ? '<p class="mute small">Asked: “' + esc(a.question || "") + "”</p>" :
         a.question && a.question !== r.question ? '<p class="mute small">Asked earlier with different wording: “' + esc(a.question) + "”</p>" : "");
