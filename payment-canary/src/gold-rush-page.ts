@@ -133,7 +133,7 @@ footer strong { color: var(--mute); }
 <body>
 <header>
   <a class="brand" href="/gold-rush" aria-label="Gold Rush home">${MARK}<b>Gold <span>Rush</span></b></a>
-  <p>Investigate Queensland's historical gold mines. Every answer is bought from specialist Telegraph miners, with its source and receipt.</p>
+  <p>Investigate Queensland's historical gold mines: ownership, output, closure, land and rights. Every answer comes from specialist Telegraph miners with its source and receipt. Free to use; no wallet or account needed.</p>
 </header>
 <div class="toolbar">
   <div class="search">
@@ -152,8 +152,8 @@ footer strong { color: var(--mute); }
   </aside>
 </main>
 <footer>
-  <p><strong>How it pays.</strong> Each answer is one $0.01 test-USDC call from this app's Telegraph escrow on Ethereum
-  Sepolia (testnet). A repeat question to the same Miner reuses the earlier paid answer at no charge. Specialists are
+  <p><strong>How it works.</strong> You pay nothing: the app buys each answer itself, one $0.01 test-USDC call from its
+  Telegraph escrow on Ethereum Sepolia (testnet). A repeat question to the same Miner reuses the earlier answer. Specialists are
   the Miners whose catalogue entry for RESEARCH_QUERY_GENERAL names gold, mining, geology or Queensland; they're asked
   directly. Who controls the ground today comes from Counterproof's identity and sanctions Miners
   (B2B_IDENTITY_ENRICHMENT_GENERAL, SANCTIONS_SCREENING_MATCH_GENERAL), asked directly for companies only. Events, people
@@ -166,7 +166,7 @@ footer strong { color: var(--mute); }
   <a href="https://sepolia.etherscan.io/tx/0xf9afd87bbf3675d875867adcf5259f523f5f9a526ced432c02e29964f2f3c756" target="_blank" rel="noopener">deposit tx 0xf9afd87b…c756</a>
   (2 test USDC into the Telegraph Diamond, 20 Nov 2026).</p>
   <p>Map data: Geological Survey of Queensland, MINOCC historical workings, CC BY 4.0, State of Queensland. Base map ©
-  OpenStreetMap contributors. Every paid call: <a href="/gold-rush/api/ledger">public ledger</a> ·
+  OpenStreetMap contributors. Every call the app paid for: <a href="/gold-rush/api/ledger">public ledger</a> ·
   <a href="https://github.com/fexx301/oathcast/blob/main/docs/gold-rush.md" target="_blank" rel="noopener">how it works</a>.</p>
 </footer>
 <script>
@@ -242,7 +242,7 @@ function select(s) {
     // The specialist list can fail to load; then don't claim a count or a price, the server's plan decides who is asked.
     "<p>Ask " + (n ? n + " specialist" + (n === 1 ? "" : "s") : "the matching specialists") + " and Telegraph's ranked route: who owned it, how much gold it produced, and when and why it closed" +
     (np ? ", plus " + extraPhrase(extra) : "") + ".</p>" +
-    '<button class="go" id="go">Investigate' + (n ? " · up to $" + ((n + np + 1) * 0.01).toFixed(2) + " test USDC" : "") + "</button>";
+    '<button class="go" id="go">Investigate</button>';
   if (CROSS[s.site_no]) document.getElementById("go").insertAdjacentHTML("afterend", '<p class="small">Cross-check: <a href="' + esc(CROSS[s.site_no]) +
     '" target="_blank" rel="noopener">Takar’s dossier for this mine</a> (another team; its checks are shown in the report, labelled as Takar’s)</p>');
   document.getElementById("go").onclick = () => investigate(s);
@@ -284,9 +284,9 @@ async function investigate(s) {
       row.className = a.kind === "served" ? "done" : "fail";
       row.querySelector(".st").textContent = a.kind === "served" ? "✓" : "✕";
       row.querySelector("small").textContent = a.kind === "served"
-        ? (a.reused ? "answered · reused, no new charge" : "answered · paid $0.01") + (rc.receipt_hash ? " · receipt " + rc.receipt_hash.slice(0, 10) + "…" : "") +
+        ? (a.reused ? "answered · from an earlier run" : "answered") + (rc.receipt_hash ? " · receipt " + rc.receipt_hash.slice(0, 10) + "…" : "") +
           (a.path === "ranked route" && a.miner_name ? " · router picked " + a.miner_name : "")
-        : (a.reason || a.kind) + (a.kind === "paid_refusal" || a.kind === "refused" ? " · not charged" : "");
+        : (a.reason || a.kind);
       renderReport(run);
     }
     await Promise.race([eventsLoaded, new Promise((ok) => setTimeout(ok, 8000))]); // so a download includes Takar's files
@@ -296,7 +296,7 @@ async function investigate(s) {
     document.getElementById("dl").onclick = download;
     document.getElementById("md").onclick = () => save(evidence(run), "text/markdown", "gold-rush-" + s.site_no + "-evidence.md");
   } catch { if (current === run) rep.innerHTML = '<p class="no">The request failed. Try again.</p>'; }
-  finally { btn.disabled = false; btn.textContent = "Investigate again · reuses paid answers"; }
+  finally { btn.disabled = false; btn.textContent = "Investigate again"; }
 }
 
 const arr = (v) => Array.isArray(v) ? v : v && typeof v === "object" ? [v] : [];
@@ -543,7 +543,7 @@ function renderEvents(r) {
 function checkLines(ck) {
   const t = ck.receipts_tie || {}, n = ck.tenure_vs_7310050 || {};
   return [
-    ...(t.checked != null ? ["Takar tied " + t.in_paid_answer + " of " + t.checked + " production figures to the paid answers."] : []),
+    ...(t.checked != null ? ["Takar tied " + t.in_paid_answer + " of " + t.checked + " production figures to the miners' answers."] : []),
     ...(n.both != null ? ["Tenure compared with 7310050’s land answer: " + n.both + " in both reads (" + n.takar + " in Takar’s, " + n.miner + " in 7310050’s)" +
       ((n.only_takar || []).length ? "; only in Takar’s: " + n.only_takar.join(", ") : "") + "."] : []),
     ...(ck.control || []).map((c) => "Controller check by Takar (other identity miners): " + c.company + ": " + c.verdict + (c.active === true ? ", active" : "") + (c.why ? " (" + c.why + ")" : "") + "."),
