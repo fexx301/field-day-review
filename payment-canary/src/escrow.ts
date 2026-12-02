@@ -153,7 +153,7 @@ export async function escrowAsk(options: AskOptions): Promise<AskOutcome> {
       method: "POST",
       headers: { ...headers, "X-PAYMENT": payment },
       body,
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(120_000), // some specialists answer in ~55 s (Gold Rush land and remain, 2 Dec); 60 s cut them off as "unknown"
     });
     paidBody = await readJson(paid);
   } catch (error) {
