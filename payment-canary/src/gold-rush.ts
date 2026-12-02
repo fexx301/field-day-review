@@ -518,10 +518,10 @@ export class GoldRush {
     if (this.ledger.rows.some((r) => r.type === "attempt" && mine(r) && !settled.has(r.id)))
       return { kind: "unknown", miner_id: miner.id, miner_name: miner.name, reason: "An earlier payment for this question has no recorded outcome, so it isn't paid again." };
     const now = this.now();
-    if (this.ledger.attempts() >= this.limits.maxCalls) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "This demo's call budget is used up." };
-    if (this.ledger.attempts(Math.floor(now / DAY_MS) * DAY_MS) >= this.limits.maxPerDay) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "Today's call budget is used up." };
+    if (this.ledger.attempts() >= this.limits.maxCalls) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "The app's question allowance is used up for now. Answers already gathered still show." };
+    if (this.ledger.attempts(Math.floor(now / DAY_MS) * DAY_MS) >= this.limits.maxPerDay) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "Today's question allowance is used up. Please try again tomorrow." };
     const hits = (this.ipHits.get(ip) ?? []).filter((t) => t > now - 3_600_000);
-    if (hits.length >= this.limits.maxPerIpHour) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "Too many paid calls from you this hour." };
+    if (hits.length >= this.limits.maxPerIpHour) return { kind: "skipped", miner_id: miner.id, miner_name: miner.name, reason: "Too many new questions from your connection this hour. Please try again shortly." };
 
     const id = `gr-${now}-${Math.random().toString(36).slice(2, 8)}`;
     const base = { id, site_no: site.site_no, site_name: site.name, asked_miner: miner.id, intent: call?.intent ?? INTENT, question, ...(topic ? { topic } : {}) };
@@ -646,7 +646,7 @@ export function main(): void {
   delete process.env.OATHCAST_S2_ESCROW_PRIVATE_KEY;
   const ledger = new Ledger(process.env.GOLD_RUSH_LEDGER ?? "/data/gold-rush-ledger.jsonl");
   const app = new GoldRush(ledger, account, {
-    // A full report is up to 6 calls (two site answers, gold price, then vs today, land and rights, ranked): ~30 new sites, 10 a day.
+    // A full investigation is up to 9 calls; raised 2 Dec for a mining company's evaluation (deploy sets these via env).
     maxCalls: envInt("GOLD_RUSH_MAX_CALLS", 180),
     maxPerDay: envInt("GOLD_RUSH_MAX_PER_DAY", 60),
     maxPerIpHour: envInt("GOLD_RUSH_MAX_PER_IP_HOUR", 20),
