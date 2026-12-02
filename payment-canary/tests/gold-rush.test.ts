@@ -61,6 +61,10 @@ describe("gold rush", () => {
   it("only credits sentences that name the mine", () => {
     expect(keyWord("MOUNT MORGAN")).toBe("MORGAN");
     expect(topicsCovered("The Mount Morgan mine history. Charters Towers was owned by many companies.", "MOUNT MORGAN").ownership).toBe(false);
+    // Black Jack Lode, 2 Dec: an off-topic ranked answer that echoes the question scored every topic.
+    const echo = 'Research synthesis for "Tell me about the Black Jack Lode gold mine (site 38678) near Charters Towers, Queensland: who owned it, how much gold it produced, and when and why it closed": The history of geomagnetism began around the year 1000.';
+    expect(topicsCovered(echo, "BLACK JACK LODE")).toEqual({ ownership: false, production: false, closure: false, "gold price": false });
+    expect(topicsCovered(echo.replace(/"/g, ""), "BLACK JACK LODE").ownership).toBe(false);
     expect(topicsCovered("Mount Morgan Ltd owned the Mount Morgan mine until 1990.", "MOUNT MORGAN").ownership).toBe(true);
   });
 

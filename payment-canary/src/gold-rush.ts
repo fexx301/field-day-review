@@ -139,7 +139,9 @@ export function keyWord(name: string): string {
 // A topic counts only in a sentence that names this mine and doesn't say the fact is missing.
 export function topicsCovered(answer: string, siteName = ""): Record<string, boolean> {
   const key = siteName ? keyWord(siteName) : "";
-  const kept = answer.split(/(?<=[.;!?])\s+/)
+  // A miner repeating our question (quoted or not) hasn't answered it: an off-topic answer echoed it and scored all three (2 Dec).
+  const own = answer.replace(/"[^"]*"|“[^”]*”/g, " ").replace(/Tell me about the [^:]*: who owned it, how much gold it produced, and when and why it closed\.?/gi, " ");
+  const kept = own.split(/(?<=[.;!?])\s+/)
     .filter((s) => !SAYS_MISSING.test(s) && (!key || s.toUpperCase().includes(key))).join(" ");
   return Object.fromEntries(Object.entries(TOPICS).map(([k, re]) => [k, re.test(kept)]));
 }
@@ -380,7 +382,7 @@ export class GoldRush {
         const siteRows = await Promise.all(this.ledger.rows.filter((r) => r.type === "outcome" && r.kind === "served" && r.site_no === site.site_no && r.asked_miner && !r.topic)
           .map(async (r) => (r.facts || !r.signal_hash ? r : { ...r, facts: structured(await this.rawResponse(r.signal_hash)) })));
         const year = priceYear(siteRows, site);
-        if (topic === "price" && year === null) return { status: 200, body: { kind: "skipped", topic, miner_id: miner.id, miner_name: miner.name, path: "direct",
+        if ((topic === "price" || topic === "price_real") && year === null) return { status: 200, body: { kind: "skipped", topic, miner_id: miner.id, miner_name: miner.name, path: "direct",
           reason: "No closure or last-working year in this site's answers yet, so there's no year to price (nothing charged)." } };
         return { status: 200, body: { ...(await this.askOne(site, miner, EXTRA_TOPICS[topic].question(site, year ?? 0), ip, topic)), path: "direct" } };
       }
