@@ -324,6 +324,34 @@ class VerifyRouteTests(unittest.TestCase):
         records = [json.loads(line.split(":", 2)[2]) for line in captured.output if "forecast_request_refused" in line]
         self.assertEqual(records[0]["refused_place"], ("Nowhere-" + "x" * 100)[:80])
 
+    def test_weather_station_label_retries_with_its_town(self):
+        # Telegraph's probe, 2 Dec: a GHCN station label, not a place name.
+        class NamedPlaces(FakeUpstream):
+            def __call__(self, url):
+                parsed = urlparse(url)
+                if parsed.netloc.startswith("geocoding-api"):
+                    name = parse_qs(parsed.query)["name"][0]
+                    self.urls.append(url)
+                    return {"results": self.places} if name.upper() == "BOISE" else {"generationtime_ms": 0.1}
+                return super().__call__(url)
+
+        upstream = NamedPlaces()
+        with RunningForecastServer(make_service(upstream)) as address:
+            status, body, _ = get(address, {**CLAIM, "location": "BOISE AIR TERMINAL (KBOI, GHCN USW00024131)"})
+            self.assertEqual(status, 200, body)
+            status, body, _ = get(address, {**CLAIM, "location": "Nowhere Field Airport (XXXX)"})
+            self.assertEqual((status, body["code"]), (422, "place_not_found"))
+            self.assertIn("Nowhere Field Airport (XXXX)", body["error"])  # the caller's own text, not the cleaned retry
+
+    def test_station_place_name(self):
+        from oathcast.verify import station_place_name
+
+        self.assertEqual(station_place_name("BOISE AIR TERMINAL (KBOI, GHCN USW00024131)"), "BOISE")
+        self.assertEqual(station_place_name("SEATTLE TACOMA INTL AP"), "SEATTLE TACOMA")
+        self.assertEqual(station_place_name("Denver International Airport"), "Denver")
+        self.assertIsNone(station_place_name("Lisbon"))
+        self.assertIsNone(station_place_name("Lleida, Spain"))
+
     def test_upstream_failure_is_502(self):
         with RunningForecastServer(make_service(FakeUpstream(fail=True))) as address:
             status, body, _ = get(address, CLAIM)

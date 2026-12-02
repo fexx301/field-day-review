@@ -1,0 +1,15 @@
+{
+  "backup": {
+    "backup_row_count": 1375,
+    "bytes": 15298560,
+    "integrity_check": "ok",
+    "path": "/backups/receipts-pre-v23.sqlite3",
+    "restore_check": true,
+    "sha256": "eb5700ebbbfded35524769ec9e23c4ec0b9ae5798cfef0a8909e25a498505519",
+    "source_open_mode": "ro",
+    "source_row_count": 1375
+  },
+  "database": "/data/oathcast/receipts.sqlite3",
+  "source_integrity_check": "ok",
+  "verified_at": "2026-12-02T19:38:16.444297Z"
+}
