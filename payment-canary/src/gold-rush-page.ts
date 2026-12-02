@@ -73,6 +73,10 @@ main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); 
 .leaflet-bar a { background: var(--raise); color: var(--ink); border-color: var(--line); }
 
 aside { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-5); max-height: 72vh; overflow: auto; min-width: 0; }
+/* A report is the product: once one is open it takes the wide column and the page scrolls, the map stays beside it. */
+main.reporting { grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); align-items: start; }
+main.reporting #map { position: sticky; top: var(--space-4); height: calc(100vh - 2 * var(--space-4)); max-height: 760px; min-height: 360px; }
+main.reporting aside { max-height: none; overflow: visible; }
 h1, h2 { font-size: 22px; letter-spacing: -0.01em; margin: 0 0 var(--space-2); line-height: 1.2; }
 h3 { font-size: 15px; margin: var(--space-5) 0 var(--space-2); color: var(--mute); font-weight: 700; }
 .meta { color: var(--mute); font-size: 14px; margin: 0 0 var(--space-4); display: flex; flex-wrap: wrap; gap: 4px 12px; }
@@ -118,12 +122,16 @@ th { color: var(--faint); font-weight: 600; font-size: 13px; }
 .ghost:hover { border-color: var(--gold-deep); }
 footer { padding: 0 var(--space-5) var(--space-6); color: var(--faint); font-size: 13px; max-width: 1100px; }
 footer strong { color: var(--mute); }
+footer summary, details.small summary { cursor: pointer; color: var(--mute); }
+footer summary:focus-visible, details.small summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 @media (max-width: 900px) {
   header, .toolbar { padding-left: var(--space-4); padding-right: var(--space-4); }
   main { grid-template-columns: minmax(0, 1fr); padding: 0 var(--space-4) var(--space-4); }
   #map { height: 52vh; min-height: 320px; }
   aside { max-height: none; padding: var(--space-4); }
+  main.reporting { grid-template-columns: minmax(0, 1fr); }
+  main.reporting #map { position: static; height: 40vh; min-height: 260px; }
   .search { max-width: none; flex-basis: 100%; }
   footer { padding: 0 var(--space-4) var(--space-5); }
 }
@@ -133,7 +141,7 @@ footer strong { color: var(--mute); }
 <body>
 <header>
   <a class="brand" href="/gold-rush" aria-label="Gold Rush home">${MARK}<b>Gold <span>Rush</span></b></a>
-  <p>Investigate Queensland's historical gold mines: ownership, output, closure, land and rights. Every answer comes from specialist Telegraph miners with its source and receipt. Free to use; no wallet or account needed.</p>
+  <p>Due diligence on Queensland's historical gold mines: who owned them, what they produced, why they closed, and who holds the ground today. Every answer is sourced. Free, no account needed.</p>
 </header>
 <div class="toolbar">
   <div class="search">
@@ -152,7 +160,11 @@ footer strong { color: var(--mute); }
   </aside>
 </main>
 <footer>
-  <p><strong>How it works.</strong> You pay nothing: the app buys each answer itself, one $0.01 test-USDC call from its
+  <p><strong>How it works.</strong> Pick a mine and Gold Rush asks independent specialist data providers on the Telegraph
+  network, then lays their answers side by side with sources, conflicts flagged and gaps named. The app pays for every answer;
+  you never need a wallet or account. Map data: Geological Survey of Queensland (CC BY 4.0) and OpenStreetMap.</p>
+  <details><summary>Technical details</summary>
+  <p>The app buys each answer itself, one $0.01 test-USDC call from its
   Telegraph escrow on Ethereum Sepolia (testnet). A repeat question to the same Miner reuses the earlier answer. Specialists are
   the Miners whose catalogue entry for RESEARCH_QUERY_GENERAL names gold, mining, geology or Queensland; they're asked
   directly. Who controls the ground today comes from Counterproof's identity and sanctions Miners
@@ -168,6 +180,7 @@ footer strong { color: var(--mute); }
   <p>Map data: Geological Survey of Queensland, MINOCC historical workings, CC BY 4.0, State of Queensland. Base map ©
   OpenStreetMap contributors. Every call the app paid for: <a href="/gold-rush/api/ledger">public ledger</a> ·
   <a href="https://github.com/fexx301/oathcast/blob/main/docs/gold-rush.md" target="_blank" rel="noopener">how it works</a>.</p>
+  </details>
 </footer>
 <script>
 const BASE = "/gold-rush/";
@@ -202,7 +215,15 @@ function syncVerySmall() {
   if (c) c.setAttribute("aria-pressed", on);
 }
 
+function setReporting(on) {
+  const m = document.querySelector("main");
+  if (m.classList.contains("reporting") === on) return;
+  m.classList.toggle("reporting", on);
+  map.invalidateSize();
+}
+
 function home() {
+  setReporting(false);
   current = null;
   history.replaceState(null, "", location.pathname);
   if (ring) { ring.remove(); ring = null; }
@@ -229,6 +250,7 @@ function focusSite(s) {
 
 function select(s) {
   current = null; // leaving a run stops its remaining asks
+  setReporting(false);
   const n = specialists.length, extra = specialists.flatMap((m) => m.topics || []), np = extra.length + (extra.includes("land") ? 2 : 0); // + identity and screen of the holder
   history.replaceState(null, "", "#site=" + s.site_no);
   if (ring) ring.remove();
@@ -254,6 +276,7 @@ let current = null, CROSS = {};
 async function investigate(s) {
   const btn = document.getElementById("go");
   btn.disabled = true; btn.textContent = "Investigating…";
+  setReporting(true);
   const rep = document.getElementById("report");
   let run = null;
   try {
@@ -262,8 +285,8 @@ async function investigate(s) {
     if (!pr.ok) { rep.innerHTML = '<p class="no">' + esc(plan.error) + "</p>"; return; }
     run = current = { site: s, question: plan.question, answers: [], started: new Date().toISOString() };
     rep.innerHTML = '<h3>Investigation</h3><p class="q">“' + esc(plan.question) + '”</p><ol class="run" id="run">' +
-      plan.steps.map((st, i) => '<li id="step-' + i + '" class="wait"><span class="st">○</span><span><b>' + esc(st.miner_name) +
-        '</b> <span class="tag">' + esc(st.label || st.path) + '</span><br><small>waiting</small></span></li>').join("") + "</ol>" +
+      plan.steps.map((st, i) => '<li id="step-' + i + '" class="wait"><span class="st">○</span><span><b>' + esc(st.label || (st.path === "ranked route" ? "Second opinion" : "Mine history")) +
+        '</b> <span class="tag">' + esc(st.miner_name) + '</span><br><small>waiting</small></span></li>').join("") + "</ol>" +
       '<div id="questions"></div><div id="summary"></div><div id="events"></div><div id="answers"></div>';
     // Takar's events and people (another team, free): fetched alongside the paid asks, rendered when it lands.
     const mine = run;
@@ -290,8 +313,8 @@ async function investigate(s) {
       row.className = a.kind === "served" ? "done" : a.kind === "skipped" ? "skip" : "fail";
       row.querySelector(".st").textContent = a.kind === "served" ? "✓" : a.kind === "skipped" ? "–" : "✕";
       row.querySelector("small").textContent = a.kind === "served"
-        ? (a.reused ? "answered · from an earlier run" : "answered") + (a.off_topic ? " · doesn't mention this mine" : "") + (rc.receipt_hash ? " · receipt " + rc.receipt_hash.slice(0, 10) + "…" : "") +
-          (a.path === "ranked route" && a.miner_name ? " · router picked " + a.miner_name : "")
+        ? (a.reused ? "answered · from an earlier run" : "answered") + (a.off_topic ? " · doesn't mention this mine" : "") +
+          (a.path === "ranked route" && a.miner_name ? " · answered by " + a.miner_name : "")
         : (a.reason || a.kind);
       renderReport(run);
     };
@@ -475,7 +498,7 @@ function renderReport(r) {
       "</td><td>" + esc(m) + (src ? "<br><small>" + link(src) + "</small>" : "") + "</td></tr>";
   document.getElementById("summary").innerHTML =
     '<div class="verdict"><p><span class="yes">Known</span> ' + esc(known.join(" · ")) + "</p>" +
-    '<p><span class="no">Missing</span> ' + (missing.length ? esc(missing.join(" · ")) : "nothing from the three questions") + "</p>" +
+    '<p><span class="no">Missing</span> ' + (missing.length ? esc(missing.join(" · ")) : "nothing on ownership, production or closure") + "</p>" +
     (gp ? "" : '<p class="mute small">Not covered yet: the gold price at the time, which needs a gold-price miner.</p>') +
     (flags.length ? '<p><span class="warn">Check</span></p><ul class="checks">' + flags.map((f) => "<li>" + esc(f) + "</li>").join("") + "</ul>" : "") + "</div>" +
     '<table class="facts"><tr><th>Fact</th><th>Value</th><th>From</th></tr>' + rows.concat(near.length ? [["#near"]] : [], near).map(tr).join("") + "</table>" +
