@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-12-02T09:13:16Z",
+  "release_id": "2026-12-02-verify-v22",
+  "source_sha256": "9277d97d050a2c3f81e4dac1dfc901dceba3cdb114416b34843b49af80acb0db",
+  "source_verification": {
+    "build_root": "/home/ec2-user/oathcast/releases/2026-12-02-verify-v22/source-clean",
+    "file_count": 82,
+    "expected_source_sha256": "9277d97d050a2c3f81e4dac1dfc901dceba3cdb114416b34843b49af80acb0db",
+    "host_recomputed_source_sha256": "9277d97d050a2c3f81e4dac1dfc901dceba3cdb114416b34843b49af80acb0db",
+    "per_file_mismatches": 0,
+    "manifest_path": "artifacts/release-evidence/2026-12-02-verify-v22-manifest.json",
+    "manifest_file_sha256": "33927e95af2d3b012942fbbc788f23b7029ea60e9cbd718eeaa16c7f7380c506",
+    "git_commit": "7d85413 (branch s2-verify-v22)",
+    "verified": true
+  },
+  "image": {
+    "name": "oathcast:2026-12-02-verify-v22",
+    "image_id": "sha256:a778ecf6c033968af5a877557a2a11f0843c4bf0b194fd9960ace2a0d8f3668a",
+    "image_digest": "sha256:a778ecf6c033968af5a877557a2a11f0843c4bf0b194fd9960ace2a0d8f3668a",
+    "build_method": "not rebuilt: a container from oathcast:2026-11-28-verify-v21 with the two files that differ from v21's source copied in (src/oathcast/service.py, miners/candidates/oathcast-sanctions-s2.yaml), committed with the release ID and source SHA-256 as ENV and labels",
+    "image_vs_clean_tree": "78 files under src/, miners/, scripts/ and pyproject.toml compared inside the image with the uploaded clean tree: 0 mismatches, 0 extra files",
+    "base_image_reference": "docker.io/library/python:3.12-slim@sha256:09f7da3bc104798d0afb40bc08d23ab2da20a76130cec1f2ef170848f5d85217",
+    "labels": {
+      "org.opencontainers.image.title": "OathCast Miner",
+      "org.opencontainers.image.version": "2026-12-02-verify-v22",
+      "org.opencontainers.image.revision": "9277d97d050a2c3f81e4dac1dfc901dceba3cdb114416b34843b49af80acb0db"
+    }
+  },
+  "change": "place_not_found refusals log the requested place text (refused_place, 80 chars), the user-approved exception to subject-free logs, to diagnose Telegraph scoring probes refused in epochs 98 and 100",
+  "runtime": {
+    "public_base_url": "https://oathcastcourt.duckdns.org",
+    "container": "oathcast",
+    "status": "running",
+    "port_binding": "127.0.0.1:8080:8080",
+    "receipt_mount": "/home/ec2-user/oathcast/data:/data/oathcast",
+    "restart_policy": "unless-stopped",
+    "user": "1000:1000",
+    "env_names": [
+      "OATHCAST_MINER_API_KEY",
+      "OATHCAST_MINER_API_KEYS",
+      "OATHCAST_ENABLE_TEMPERATURE_WINDOW",
+      "OATHCAST_REQUIRE_AUTH",
+      "OATHCAST_IMAGE_DIGEST",
+      "OATHCAST_ENABLE_VERIFY"
+    ],
+    "credentials": "unchanged from the live v21 container; runtime.env is v21's with only OATHCAST_IMAGE_DIGEST replaced (same keys, never printed)",
+    "verify_enabled": true,
+    "rollback_container": "oathcast-v21-rollback-20261202",
+    "candidate_container": "oathcast-v22-candidate-20261202 (stopped before cutover)",
+    "cutover_started": "2026-12-02T09:13:04Z",
+    "cutover_healthy": "2026-12-02T09:13:16Z",
+    "rollback": "docker rm -f oathcast && docker rename oathcast-v21-rollback-20261202 oathcast && docker start oathcast"
+  },
+  "verification": {
+    "candidate": "127.0.0.1:8081 on a copy of the receipts: smoke 12/12, verify checks 8/8, an unknown place refused 422 with refused_place logged once",
+    "public": "https://oathcastcourt.duckdns.org: smoke 12/12, verify checks 8/8",
+    "cutover": "09:13:04Z to 09:13:16Z"
+  },
+  "database": {
+    "backup_before_candidate": "integrity ok, 1368 rows",
+    "backup_at_cutover": "integrity ok, 1368 rows"
+  },
+  "evidence": {
+    "manifest": "artifacts/release-evidence/2026-12-02-verify-v22-manifest.json",
+    "candidate_smoke": "artifacts/release-evidence/2026-12-02-verify-v22-candidate-smoke.json",
+    "candidate_verify": "artifacts/release-evidence/2026-12-02-verify-v22-candidate-verify.json",
+    "public_smoke": "artifacts/release-evidence/2026-12-02-verify-v22-public-smoke.json",
+    "public_verify": "artifacts/release-evidence/2026-12-02-verify-v22-public-verify.json",
+    "receipt_backup": "artifacts/release-evidence/2026-12-02-verify-v22-receipt-backup.json",
+    "receipt_backup_cutover": "artifacts/release-evidence/2026-12-02-verify-v22-receipt-backup-cutover.json"
+  },
+  "evidence_capture_sha256": {
+    "manifest": "33927e95af2d3b012942fbbc788f23b7029ea60e9cbd718eeaa16c7f7380c506",
+    "candidate_smoke": "a10de8c4018227cff7e0677e2a8583b7ae546c7525ee0653399a53a01c403f87",
+    "candidate_verify": "8d729d339d2e64d5a38bcbc78ad6a7fed1d97783d361e4eeb115513155a13184",
+    "public_smoke": "18245b6758c875ac65e86100b4adb0d939cf140e0758232da4e03a5e9b54ece0",
+    "public_verify": "da0ed12168558a25b1ffb01924d8bb117175578173be40caa7b5ca83f54dedf1",
+    "receipt_backup": "298b01bfdd83c45c9a4a2987133a65fa6a0797892cf44fc314663bfbdffcc8dc",
+    "receipt_backup_cutover": "36a9164ea4510329341cf9eb407e3edb79664ee9791e99a6740c1c8f00606577"
+  }
+}
