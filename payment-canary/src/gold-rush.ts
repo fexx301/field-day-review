@@ -53,7 +53,7 @@ export const FORMER_ID: Record<string, string> = { "6147": "7310050", "6131": "6
 // only after a land answer names a holder.
 export const CONTROLLER: Record<string, { id: string; name: string; intent: string; label: string; rows: string }> = {
   controller: { id: "5300", name: "Counterproof B2B Identity Enrichment", intent: "B2B_IDENTITY_ENRICHMENT_GENERAL", label: "who controls it today", rows: "controller_identity" },
-  screen: { id: "5298", name: "Counterproof Sanctions Screener", intent: "SANCTIONS_SCREENING_MATCH_GENERAL", label: "controller sanctions screen", rows: "controller_screen" },
+  screen: { id: "5298", name: "Counterproof Sanctions Screener", intent: "SANCTIONS_SCREENING_MATCH_GENERAL", label: "sanctions screen", rows: "controller_screen" },
 };
 
 // Only a company is looked up: a private person's name is never sent to an identity lookup or a sanctions screen
@@ -395,7 +395,7 @@ export class GoldRush {
           .map(async (r) => (r.facts || !r.signal_hash ? r : { ...r, facts: structured(await this.rawResponse(r.signal_hash)) })));
         const year = priceYear(siteRows, site);
         if ((topic === "price" || topic === "price_real") && year === null) return { status: 200, body: { kind: "skipped", topic, miner_id: miner.id, miner_name: miner.name, path: "direct",
-          reason: "No closure or last-working year in this site's answers yet, so there's no year to price." } };
+          reason: "Not applicable: no closure year on record." } };
         return { status: 200, body: { ...(await this.askOne(site, miner, EXTRA_TOPICS[topic].question(site, year ?? 0), ip, topic)), path: "direct" } };
       }
       const answer = await this.askOne(site, miner, questionFor(site), ip);
@@ -505,7 +505,7 @@ export class GoldRush {
     const legal = topic === "screen" ? ((served("controller", CONTROLLER.controller.id)?.facts as Record<string, unknown> | null)?.controller_identity as { name?: unknown }[] | undefined)?.[0]?.name : null;
     const name = typeof legal === "string" && legal ? legal : holder;
     if (!name) return { kind: "skipped", topic, miner_id: c.id, miner_name: c.name,
-      reason: "No company holds tenure over the site point in this site's land answer, so there's nobody to look up; private individuals are never looked up." };
+      reason: "Not applicable: no company holds tenure over the site." };
     const miner = { id: c.id, name: c.name, description: "" };
     // Each intent's canonical params (node /engine/v1/intents): identity takes {company}, the screen takes {name} only.
     const call = { intent: c.intent, params: topic === "screen" ? { name } : { company: name } };
