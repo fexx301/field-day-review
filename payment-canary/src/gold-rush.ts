@@ -395,7 +395,7 @@ export class GoldRush {
           .map(async (r) => (r.facts || !r.signal_hash ? r : { ...r, facts: structured(await this.rawResponse(r.signal_hash)) })));
         const year = priceYear(siteRows, site);
         if ((topic === "price" || topic === "price_real") && year === null) return { status: 200, body: { kind: "skipped", topic, miner_id: miner.id, miner_name: miner.name, path: "direct",
-          reason: "No closure or last-working year in this site's answers yet, so there's no year to price (nothing charged)." } };
+          reason: "No closure or last-working year in this site's answers yet, so there's no year to price." } };
         return { status: 200, body: { ...(await this.askOne(site, miner, EXTRA_TOPICS[topic].question(site, year ?? 0), ip, topic)), path: "direct" } };
       }
       const answer = await this.askOne(site, miner, questionFor(site), ip);
@@ -505,7 +505,7 @@ export class GoldRush {
     const legal = topic === "screen" ? ((served("controller", CONTROLLER.controller.id)?.facts as Record<string, unknown> | null)?.controller_identity as { name?: unknown }[] | undefined)?.[0]?.name : null;
     const name = typeof legal === "string" && legal ? legal : holder;
     if (!name) return { kind: "skipped", topic, miner_id: c.id, miner_name: c.name,
-      reason: "No company holds tenure over the site point in this site's land answer, so there's nobody to look up; private individuals are never looked up (nothing charged)." };
+      reason: "No company holds tenure over the site point in this site's land answer, so there's nobody to look up; private individuals are never looked up." };
     const miner = { id: c.id, name: c.name, description: "" };
     // Each intent's canonical params (node /engine/v1/intents): identity takes {company}, the screen takes {name} only.
     const call = { intent: c.intent, params: topic === "screen" ? { name } : { company: name } };

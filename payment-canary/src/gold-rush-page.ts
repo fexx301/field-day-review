@@ -108,7 +108,7 @@ th { color: var(--faint); font-weight: 600; font-size: 13px; }
 .run li { display: flex; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .run li small { color: var(--mute); overflow-wrap: anywhere; }
 .run .st { width: 18px; flex: none; text-align: center; font-weight: 800; color: var(--faint); }
-.run .busy .st { color: var(--gold); } .run .done .st { color: var(--ok); } .run .fail .st { color: var(--bad); }
+.run .busy .st { color: var(--gold); } .run .done .st { color: var(--ok); } .run .fail .st { color: var(--bad); } .run .skip .st { color: var(--faint); }
 .verdict { background: var(--raise); border: 1px solid var(--line); border-radius: 10px; padding: var(--space-3) var(--space-4); margin: var(--space-3) 0; }
 .verdict p { margin: 4px 0; font-size: 14px; } .verdict span { font-weight: 800; margin-right: 6px; }
 .warn { color: var(--gold); }
@@ -286,8 +286,9 @@ async function investigate(s) {
       run.answers.push(a);
       run.answers.sort((x, y) => x.step - y.step); // plan order, whichever lands first
       const rc = a.receipt || {};
-      row.className = a.kind === "served" ? "done" : "fail";
-      row.querySelector(".st").textContent = a.kind === "served" ? "✓" : "✕";
+      // A step with nothing to ask (no closure year, no company holder) is not a failure.
+      row.className = a.kind === "served" ? "done" : a.kind === "skipped" ? "skip" : "fail";
+      row.querySelector(".st").textContent = a.kind === "served" ? "✓" : a.kind === "skipped" ? "–" : "✕";
       row.querySelector("small").textContent = a.kind === "served"
         ? (a.reused ? "answered · from an earlier run" : "answered") + (a.off_topic ? " · doesn't mention this mine" : "") + (rc.receipt_hash ? " · receipt " + rc.receipt_hash.slice(0, 10) + "…" : "") +
           (a.path === "ranked route" && a.miner_name ? " · router picked " + a.miner_name : "")
@@ -686,8 +687,9 @@ function proof(a) {
   if (rc.receipt_hash && rc.epoch_id != null && /^0x[0-9a-f]{64}$/i.test(rc.receipt_hash)) links.push(delivery(rc));
   if (a.signal_hash && /^0x[0-9a-f]{64}$/i.test(a.signal_hash))
     links.push('<a href="' + NODE + "/engine/v1/signal/" + a.signal_hash + '" target="_blank" rel="noopener">signal record</a>');
-  return '<p class="mono">' + esc(amt) + " · Ethereum Sepolia testnet · escrow · receipt " + esc(rc.receipt_hash || "—") +
-    " · epoch " + esc(rc.epoch_id ?? "—") + (links.length ? " · " + links.join(" · ") : "") + "</p>";
+  // Folded: the evidence stays one click away, but a business reader isn't met by testnet payment details on every answer.
+  return '<details class="small"><summary>Proof</summary><p class="mono">' + esc(amt) + " paid by this app · Ethereum Sepolia testnet · escrow · receipt " + esc(rc.receipt_hash || "—") +
+    " · epoch " + esc(rc.epoch_id ?? "—") + (links.length ? " · " + links.join(" · ") : "") + "</p></details>";
 }
 
 // Size filter: the survey's gold classes; "very small" (most of the 8,000) starts hidden so the larger sites stand out.
