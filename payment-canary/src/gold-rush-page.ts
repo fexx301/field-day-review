@@ -459,9 +459,16 @@ function renderReport(r) {
     // Any other rows (tenure, native title, events, people, ...): at most 6 per kind here, all of them in the JSON download.
     for (const [key, val] of Object.entries(f)) {
       if (HANDLED.has(key)) continue;
-      // A plain text field (e.g. 6147's years_worked_merged, date_notes since 2 Dec) is one row, not a list.
+      // 6147's sorted working periods (since 2 Dec): one "years worked" row, e.g. "1907–1910, 1915–1948".
+      if (key === "years_worked_merged") {
+        const spans = arr(val).flatMap((x) => arr(x && x.periods)).filter((p) => p && p.from != null)
+          .map((p) => p.to == null || p.to === p.from ? String(p.from) : p.from + "–" + p.to);
+        if (spans.length) rows.push(["years worked", spans.join(", "), a.miner_name, "", ""]);
+        continue;
+      }
+      // A plain text field (e.g. 6147's date_notes) is one row, not a list.
       if (typeof val === "string" || typeof val === "number") {
-        if (String(val).trim()) rows.push([key === "years_worked_merged" ? "years worked" : key.replace(/_/g, " "), String(val), a.miner_name, "", ""]);
+        if (String(val).trim()) rows.push([key.replace(/_/g, " "), String(val), a.miner_name, "", ""]);
         continue;
       }
       const over = (x) => Number(x && x.relation === "contains_site_point");
