@@ -41,16 +41,19 @@ export const EXTRA_TOPICS: Record<string, { label: string; rows: string[]; re: R
   remain: { label: "what might remain today", rows: ["exploration", "resources", "access", "environment"], re: /what might remain/i,
     question: (s) => `What might remain at ${named(s)}` },
 };
-// shortcut: 7310050 answers all of these (NFT KING, 21-22 Nov) but its catalogue text doesn't say so yet; drop once it does.
-const KNOWN_TOPICS: Record<string, string[]> = { "7310050": ["price", "price_real", "land", "remain"] };
+// shortcut: 6147 (NFT KING; 7310050 before 2 Dec) answers all of these but its catalogue text doesn't say so yet; drop once it does.
+const KNOWN_TOPICS: Record<string, string[]> = { "6147": ["price", "price_real", "land", "remain"] };
+// The node retired YAML miner IDs on 2 Dec 2026 (it now wants on-chain registration IDs). Answers paid for under the old
+// ID are still this miner's answers, so they are reused rather than bought again.
+export const FORMER_ID: Record<string, string> = { "6147": "7310050", "6131": "64176", "5300": "731005", "5298": "731002" };
 
 // "Who controls it today" (offered by Sadiq, Counterproof, 23 Nov): the tenure holder over the site -> its registered identity
-// (731005, GLEIF) -> a sanctions screen of that entity (731002). Another team's miners, asked directly by ID on their own intents
+// (5300, GLEIF) -> a sanctions screen of that entity (5298). Another team's miners, asked directly by ID on their own intents
 // with each intent's canonical params,
 // only after a land answer names a holder.
 export const CONTROLLER: Record<string, { id: string; name: string; intent: string; label: string; rows: string }> = {
-  controller: { id: "731005", name: "Counterproof B2B Identity Enrichment", intent: "B2B_IDENTITY_ENRICHMENT_GENERAL", label: "who controls it today", rows: "controller_identity" },
-  screen: { id: "731002", name: "Counterproof Sanctions Screener", intent: "SANCTIONS_SCREENING_MATCH_GENERAL", label: "controller sanctions screen", rows: "controller_screen" },
+  controller: { id: "5300", name: "Counterproof B2B Identity Enrichment", intent: "B2B_IDENTITY_ENRICHMENT_GENERAL", label: "who controls it today", rows: "controller_identity" },
+  screen: { id: "5298", name: "Counterproof Sanctions Screener", intent: "SANCTIONS_SCREENING_MATCH_GENERAL", label: "controller sanctions screen", rows: "controller_screen" },
 };
 
 // Only a company is looked up: a private person's name is never sent to an identity lookup or a sanctions screen
@@ -500,7 +503,7 @@ export class GoldRush {
   private async askOne(site: Site, miner: Specialist, question: string, ip: string, topic?: string,
     call?: { intent: string; params: Record<string, unknown> }): Promise<Record<string, unknown>> {
     // A site's price answer is cached apart from its site answer (same miner, different question).
-    const mine = (r: Record<string, unknown>) => r.site_no === site.site_no && r.asked_miner === miner.id && (r.topic ?? undefined) === topic;
+    const mine = (r: Record<string, unknown>) => r.site_no === site.site_no && (r.asked_miner === miner.id || (r.asked_miner !== undefined && r.asked_miner === FORMER_ID[miner.id])) && (r.topic ?? undefined) === topic;
     const cached = newest(this.ledger.rows, (r) => r.type === "outcome" && r.kind === "served" && mine(r));
     // A reused answer is re-checked with the same topic rule as a fresh one.
     if (cached) {
