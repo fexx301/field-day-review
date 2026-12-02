@@ -79,6 +79,7 @@ from oathcast.verify import (
     render_answer,
     render_forecast_day,
     render_recorded_day,
+    station_place_name,
     verify,
 )
 
@@ -1181,9 +1182,21 @@ class ForecastService:
                 latitude=coordinates[0],
                 longitude=coordinates[1],
             )
-        return request, parse_geocoding(
-            self._fetch_verify_json(geocoding_url(request.location)), request.location
-        )
+        try:
+            return request, parse_geocoding(
+                self._fetch_verify_json(geocoding_url(request.location)), request.location
+            )
+        except VerifyError as exc:
+            town = station_place_name(request.location) if exc.code == "place_not_found" else None
+            if town is None:
+                raise
+            # One retry with the town from a weather-station label; a second miss reports the caller's own text.
+            try:
+                return request, parse_geocoding(self._fetch_verify_json(geocoding_url(town)), town)
+            except VerifyError as retry_exc:
+                if retry_exc.code == "place_not_found":
+                    raise exc from None
+                raise
 
     def verify_details(self, params: dict[str, str]) -> dict[str, Any]:
         """Return the stored structured account of an answered verify question.

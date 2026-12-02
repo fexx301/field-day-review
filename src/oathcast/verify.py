@@ -562,6 +562,22 @@ def coordinates_from_location(location: str) -> tuple[float, float] | None:
     return latitude, longitude
 
 
+# Weather-station labels ("BOISE AIR TERMINAL (KBOI, GHCN USW00024131)") are not place names; Telegraph's scoring probe sent
+# this one on 2 Dec. Codes in brackets and trailing airport words are dropped for one retry after place_not_found.
+_STATION_WORDS = re.compile(
+    r"(?:\s+(?:AIR\s+TERMINAL|AIRPORT|AIRFIELD|AIR\s+FORCE\s+BASE|AFB|INTERNATIONAL|INTL|MUNICIPAL|MUNI|REGIONAL|RGNL|AP|ARPT|WSO|WSFO))+\s*$",
+    re.IGNORECASE,
+)
+
+
+def station_place_name(location: str) -> str | None:
+    """The town in a weather-station label, or None when the label has nothing to strip."""
+
+    cleaned = re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", " ", location).strip(" ,")
+    cleaned = _STATION_WORDS.sub("", cleaned).strip(" ,")
+    return cleaned if cleaned and cleaned.lower() != location.strip().lower() else None
+
+
 def geocoding_url(location: str) -> str:
     name = location.split(",")[0].strip()
     return f"{GEOCODING_ENDPOINT}?{urlencode({'name': name, 'count': 10, 'language': 'en', 'format': 'json'})}"
