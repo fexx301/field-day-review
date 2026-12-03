@@ -123,6 +123,7 @@ KNOWN_VERIFY_QUERY_PARAMETERS = frozenset(
         "tolerance",
         "question",
         "q",
+        "window_hours",  # WEATHER_FORECAST_GENERAL's request (location + window_hours), served for 64173
     }
 )
 MAX_VERIFY_QUESTION_LENGTH = 1000

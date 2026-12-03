@@ -352,6 +352,18 @@ class VerifyRouteTests(unittest.TestCase):
         self.assertIsNone(station_place_name("Lisbon"))
         self.assertIsNone(station_place_name("Lleida, Spain"))
 
+    def test_weather_forecast_general_request_is_answered_for_today(self):
+        # WEATHER_FORECAST_GENERAL sends location + window_hours (64173, 3 Dec).
+        today_noon = datetime(2026, 9, 28, 12, 0, tzinfo=timezone.utc)
+        with RunningForecastServer(make_service(FakeUpstream(), now=today_noon)) as address:
+            status, body, _ = get(address, {"location": "Lisbon", "window_hours": "24"})
+            self.assertEqual((status, body["verdict"], body["date"]), (200, "forecast_not_yet_recorded", "2026-09-28"), body)
+            self.assertIn("temp_max_c", body)
+            status, body, _ = get(address, {"location": "Lisbon", "window_hours": "72"})
+            self.assertEqual((status, body["code"]), (422, "window_too_long"))
+            status, body, _ = get(address, {"location": "Lisbon", "window_hours": "soon"})
+            self.assertEqual((status, body["code"]), (400, "invalid_number"))
+
     def test_upstream_failure_is_502(self):
         with RunningForecastServer(make_service(FakeUpstream(fail=True))) as address:
             status, body, _ = get(address, CLAIM)
