@@ -1,0 +1,140 @@
+# SEASON II UPDATE for registration 407 (Miner 64173, WEATHER_FORECAST_GENERAL), 2026-12-03.
+# The node's WEATHER_FORECAST_GENERAL request is location + window_hours (schema v4). The earlier YAML
+# (oathcast-weather-window-v3.yaml) declared only lat/lon/start/end under the old WEATHER_FORECAST name, so the
+# request builder had no field for location; the node's requests got 400s on 28 Nov and stopped after 29 Nov.
+# This version serves the same intent from the place-name forecast route that 64174 already uses (v24 accepts
+# window_hours there). Uses only fields documented in the YAML reference, as 64174's YAML does.
+version: "1"
+kind: miner
+id: 64173
+slug: oathcast-weather
+protocol: generic
+name: OathCast Weather Forecast
+description: >-
+  Weather forecast for a named place: today's high and low in °C, precipitation
+  in mm and the weather condition, from Open-Meteo's forecast for the place's
+  grid cell. Takes a place name (or "lat,lon") and a forecast window of up to
+  24 hours; also answers a single coming day up to 15 days ahead when given a
+  date.
+base_url: https://oathcastcourt.duckdns.org
+
+auth:
+  type: bearer
+
+rate_limit_per_sec: 2
+cache_ttl_sec: 0
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+
+errors:
+  message_path: error
+
+endpoints:
+  - path: /forecast
+    external_path: /v1/forecast/verify
+    method: GET
+    intents: [WEATHER_FORECAST_GENERAL]
+    description: >-
+      WEATHER_FORECAST_GENERAL. Given location (a place name such as "Lisbon"
+      or "Portland, Maine", or "lat,lon") and optionally window_hours (1-24,
+      default 24), returns today's forecast for that place: temp_max_c,
+      temp_min_c, precipitation_mm and condition, the resolved location and the
+      date covered, plus a one-sentence content labelled as a forecast. A date
+      (YYYY-MM-DD, today up to 15 days ahead) asks for that day instead. Weather
+      station labels such as "BOISE AIR TERMINAL (KBOI)" resolve to their town.
+      A refusal is never a 2xx and carries a machine-readable `code`: HTTP 400
+      location_required, invalid_number or invalid_date; HTTP 422
+      place_not_found, or window_too_long for a window over 24 hours; HTTP 502
+      provider_unavailable or upstream_malformed.
+    params:
+      query:
+        required:
+          - name: location
+            type: string
+            intents: ["*"]
+            description: >-
+              The place: a name ("Lisbon", "Portland, Maine"), or coordinates
+              as "lat,lon" in decimal degrees.
+        optional:
+          - name: window_hours
+            type: integer
+            intents: ["*"]
+            description: Forecast window from now, in whole hours, 1 to 24. Defaults to 24 (today).
+          - name: date
+            type: string
+            intents: ["*"]
+            description: A coming day, YYYY-MM-DD, today up to 15 days ahead, in the place's local calendar.
+
+input_schema:
+  type: object
+  properties:
+    location:
+      type: string
+      description: Place name or "lat,lon".
+    window_hours:
+      type: integer
+      minimum: 1
+      maximum: 24
+    date:
+      type: string
+      format: date
+  required: [location]
+
+output_schema:
+  type: object
+  properties:
+    content:
+      type: string
+      description: One sentence with the forecast high, low and precipitation, the place and the day, labelled as a forecast.
+    location:
+      type: string
+      description: The resolved place, "name, country".
+    date:
+      type: string
+      format: date
+      description: The day the forecast covers.
+    temp_max_c:
+      type: number
+      description: Forecast high in °C.
+    temp_min_c:
+      type: number
+      description: Forecast low in °C.
+    precipitation_mm:
+      type: number
+      description: Forecast precipitation in mm.
+    condition:
+      type: [string, "null"]
+      description: The day's most severe WMO weather condition in words; null for an unknown code.
+    verdict:
+      type: string
+      enum: [forecast_not_yet_recorded, no_forecast_supplied]
+  required: [content, verdict]
+
+semantics:
+  signal_mapping:
+    label_field: content
+    reason_field: verdict
+  supported_intents:
+    - WEATHER_FORECAST_GENERAL
+
+intent_mapping:
+  WEATHER_FORECAST_GENERAL:
+    endpoint: /forecast
+    input:
+      location:
+        from: location
+        how: The requested place, verbatim (a name such as "Portland, Maine", or "lat,lon").
+      window_hours:
+        from: window_hours
+        how: The requested window in hours, verbatim; 24 when not stated.
+    output:
+      location:
+        path: location
+      when:
+        path: date
+      temp_max_c:
+        path: temp_max_c
+        unit: degrees Celsius
+      temp_min_c:
+        path: temp_min_c
+        unit: degrees Celsius

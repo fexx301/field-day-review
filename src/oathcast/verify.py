@@ -480,6 +480,18 @@ def parse_verify_request(params: dict[str, str], *, today: date) -> VerifyReques
         else:  # a place with no day: answered for today, from the forecast, if nothing else needs a past day
             start = end = today
             no_date = True
+    # WEATHER_FORECAST_GENERAL asks for location + window_hours (default 24). This route forecasts one day, so a
+    # window of up to 24 hours from now gets today's forecast; a longer one is refused rather than half-answered.
+    if params.get("window_hours") not in (None, ""):
+        try:
+            hours = int(str(params["window_hours"]).strip())
+        except ValueError as exc:
+            raise VerifyError("window_hours must be a whole number of hours", code="invalid_number") from exc
+        if not 1 <= hours <= 240:
+            raise VerifyError("window_hours must be from 1 to 240", code="invalid_number")
+        if hours > 24:
+            raise VerifyError("this forecast covers one day: ask for a window of at most 24 hours, or for a date",
+                              code="window_too_long", status=422)
     if end < start:
         start, end = end, start
     if (end - start).days + 1 > MAX_WINDOW_DAYS:
