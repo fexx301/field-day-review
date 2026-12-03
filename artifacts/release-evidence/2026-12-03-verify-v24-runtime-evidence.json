@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-12-03T22:09:42Z",
+  "release_id": "2026-12-03-verify-v24",
+  "source_sha256": "4803289114a76adf043ffd7258d45a31ed63cc04f9dd6545bbfe63b9ecca9d64",
+  "source_verification": {
+    "build_root": "/home/ec2-user/oathcast/releases/2026-12-03-verify-v24/source-clean",
+    "file_count": 83,
+    "expected_source_sha256": "4803289114a76adf043ffd7258d45a31ed63cc04f9dd6545bbfe63b9ecca9d64",
+    "host_recomputed_source_sha256": "4803289114a76adf043ffd7258d45a31ed63cc04f9dd6545bbfe63b9ecca9d64",
+    "per_file_mismatches": 0,
+    "manifest_path": "artifacts/release-evidence/2026-12-03-verify-v24-manifest.json",
+    "manifest_file_sha256": "efeaa5c406a06d894a6704a968b488fe3f3aca40241dfd90bff9b3e18ba1560b",
+    "git_commit": "f2c3f6d (branch s2-verify-v24)",
+    "verified": true
+  },
+  "image": {
+    "name": "oathcast:2026-12-03-verify-v24",
+    "image_id": "sha256:6ed0b872f7d2498ca54ba87c972c797f0b1be2254b28340e8151294e40198268",
+    "image_digest": "sha256:6ed0b872f7d2498ca54ba87c972c797f0b1be2254b28340e8151294e40198268",
+    "build_method": "not rebuilt: a container from oathcast:2026-12-02-verify-v23 with the three files that differ from v23's source copied in (src/oathcast/service.py, src/oathcast/verify.py, miners/candidates/oathcast-weather-s2.yaml), committed with the release ID and source SHA-256 as ENV and labels",
+    "image_vs_clean_tree": "79 files under src/, miners/, scripts/ and pyproject.toml compared inside the image with the uploaded clean tree: 0 mismatches, 0 extra files",
+    "base_image_reference": "docker.io/library/python:3.12-slim@sha256:09f7da3bc104798d0afb40bc08d23ab2da20a76130cec1f2ef170848f5d85217",
+    "labels": {
+      "org.opencontainers.image.title": "OathCast Miner",
+      "org.opencontainers.image.version": "2026-12-03-verify-v24",
+      "org.opencontainers.image.revision": "4803289114a76adf043ffd7258d45a31ed63cc04f9dd6545bbfe63b9ecca9d64"
+    }
+  },
+  "change": "the place-name forecast route accepts WEATHER_FORECAST_GENERAL's window_hours (up to 24 h answered with today's forecast; longer refused as window_too_long), so Miner 64173 (reg 407) can serve that intent's location + window_hours request; adds miners/candidates/oathcast-weather-s2.yaml",
+  "runtime": {
+    "public_base_url": "https://oathcastcourt.duckdns.org",
+    "container": "oathcast",
+    "status": "running",
+    "port_binding": "127.0.0.1:8080:8080",
+    "receipt_mount": "/home/ec2-user/oathcast/data:/data/oathcast",
+    "restart_policy": "unless-stopped",
+    "user": "1000:1000",
+    "env_names": [
+      "OATHCAST_MINER_API_KEY",
+      "OATHCAST_MINER_API_KEYS",
+      "OATHCAST_ENABLE_TEMPERATURE_WINDOW",
+      "OATHCAST_REQUIRE_AUTH",
+      "OATHCAST_IMAGE_DIGEST",
+      "OATHCAST_ENABLE_VERIFY"
+    ],
+    "credentials": "unchanged from the live v23 container; runtime.env is v23's with only OATHCAST_IMAGE_DIGEST replaced (same keys, never printed)",
+    "verify_enabled": true,
+    "rollback_container": "oathcast-v23-rollback-20261203",
+    "candidate_container": "oathcast-v24-candidate-20261203 (stopped before cutover)",
+    "cutover_started": "2026-12-03T22:09:29Z",
+    "cutover_healthy": "2026-12-03T22:09:42Z",
+    "rollback": "docker rm -f oathcast && docker rename oathcast-v23-rollback-20261203 oathcast && docker start oathcast"
+  },
+  "verification": {
+    "candidate": "127.0.0.1:8081 on a copy of the receipts: smoke 12/12, verify checks 8/8; location=Lisbon&window_hours=24 answered 200 (Lisbon, Portugal, forecast_not_yet_recorded); window_hours=72 refused 422 window_too_long; Boise station label 200; unknown place 422 with refused_place",
+    "public": "https://oathcastcourt.duckdns.org: smoke 12/12, verify checks 8/8",
+    "cutover": "22:09:29Z to 22:09:42Z"
+  },
+  "database": {
+    "backup_before_candidate": "integrity ok, 1383 rows",
+    "backup_at_cutover": "integrity ok, 1383 rows"
+  },
+  "evidence": {
+    "manifest": "artifacts/release-evidence/2026-12-03-verify-v24-manifest.json",
+    "candidate_smoke": "artifacts/release-evidence/2026-12-03-verify-v24-candidate-smoke.json",
+    "candidate_verify": "artifacts/release-evidence/2026-12-03-verify-v24-candidate-verify.json",
+    "public_smoke": "artifacts/release-evidence/2026-12-03-verify-v24-public-smoke.json",
+    "public_verify": "artifacts/release-evidence/2026-12-03-verify-v24-public-verify.json",
+    "receipt_backup": "artifacts/release-evidence/2026-12-03-verify-v24-receipt-backup.json",
+    "receipt_backup_cutover": "artifacts/release-evidence/2026-12-03-verify-v24-receipt-backup-cutover.json"
+  },
+  "evidence_capture_sha256": {
+    "manifest": "efeaa5c406a06d894a6704a968b488fe3f3aca40241dfd90bff9b3e18ba1560b",
+    "candidate_smoke": "4e184243f0b8b97dbe9beb97d0b61670bc67d979dad25ce124baa0c148c7a357",
+    "candidate_verify": "b1ec8fc31da8287999a1ed9af038476853be6d59295302e685c8057730eed1cf",
+    "public_smoke": "9a9bcd65ff15dc877173b95709e0718abf9e2aa32605e48ad9a6a44bb9c4a577",
+    "public_verify": "c26704c11db9292f7b7ff85aa081bc0ce53f92332d17afaa41d0d70c21fabaad",
+    "receipt_backup": "8fdff58ada12b0b03c500d9f61369c05ea4cde41a2d6bfac763559df188d5e9e",
+    "receipt_backup_cutover": "7a8fcabdb520d99fd64925668d2cfec02ba92decb800eb0e6b04558d61c6905c"
+  }
+}

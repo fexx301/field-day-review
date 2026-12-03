@@ -1,0 +1,15 @@
+{
+  "backup": {
+    "backup_row_count": 1383,
+    "bytes": 15343616,
+    "integrity_check": "ok",
+    "path": "/backups/receipts-cutover-v24.sqlite3",
+    "restore_check": true,
+    "sha256": "c504caab3d956cbbbe959b54471713d56be489aae4ce27a6e3322c864e0eaffb",
+    "source_open_mode": "ro",
+    "source_row_count": 1383
+  },
+  "database": "/data/oathcast/receipts.sqlite3",
+  "source_integrity_check": "ok",
+  "verified_at": "2026-12-03T22:09:29.203081Z"
+}
