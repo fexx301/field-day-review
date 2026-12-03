@@ -7,24 +7,28 @@
 Two apps in this repo run live on Telegraph's testnet escrow (Ethereum Sepolia), each with a beginner tutorial:
 
 - **Gold Rush** (Apps entry): investigate Queensland's historical gold mines. Pick one of 8,132 sites from the
-  Geological Survey's map; one investigation buys answers from four Miners run by three teams on three Intents
-  (history, production, closure, gold prices, land and rights, what might remain, and who controls the ground today),
-  adds Takar's Heritage Register events and checks, answers four questions (why it closed, what's changed, what the
-  evidence establishes, what to investigate), and downloads as an evidence report with every source and receipt.
+  Geological Survey's map; one investigation buys answers from five Miners run by four teams on four Intents
+  (history, production, closure, gold prices, land and rights, what might remain, and who controls the ground today,
+  resolved to its ASIC ABN/ACN and sanctions-screened), adds Takar's Heritage Register events and checks, and gives
+  key findings (why it closed, what's changed, what the evidence establishes, what to investigate) as a report that
+  downloads with every source and receipt. Free to use: the app pays each call. Under evaluation by a mining company
+  for licensing (2 Dec 2026).
   Live: <https://oathcastcourt.duckdns.org/gold-rush> · tutorial: [docs/gold-rush.md](docs/gold-rush.md) · code:
   `payment-canary/src/gold-rush.ts`, `gold-rush-page.ts`.
 - **Field-day review**: did a past day's spray or harvest window hold? Asks Telegraph for the recorded weather and
   says why. Live: <https://oathcastcourt.duckdns.org/field-day> · tutorial: [docs/field-day.md](docs/field-day.md).
 
 - **Our Miners** (registered on Telegraph's Sepolia Diamond; walkthrough in
-  [docs/telegraph-s2-miner-tutorial.md](docs/telegraph-s2-miner-tutorial.md)):
-  - 64173 `oathcast-weather` · `WEATHER_FORECAST_GENERAL`;
-  - 64174 `oathcast-forecast-verify` · `WEATHER_FORECAST_VERIFY_GENERAL` (the miner Field-day's ranked calls reached);
-  - 64175 `oathcast-sanctions` · `SANCTIONS_SCREENING_MATCH_GENERAL` (official OFAC, UN and EU lists, rebuilt daily);
-  - 64176 `oathcast-qld-gold` · `RESEARCH_QUERY_GENERAL` (the Geological Survey of Queensland record; a Gold Rush
+  [docs/telegraph-s2-miner-tutorial.md](docs/telegraph-s2-miner-tutorial.md); registration IDs in brackets, which the
+  node uses since 2 Dec 2026):
+  - 64173 (407) `oathcast-weather` · `WEATHER_FORECAST_GENERAL`;
+  - 64174 (5130) `oathcast-forecast-verify` · `WEATHER_FORECAST_VERIFY_GENERAL` (the miner Field-day's ranked calls
+    reached; v23 also resolves weather-station labels);
+  - 64175 (6219) `oathcast-sanctions` · `SANCTIONS_SCREENING_MATCH_GENERAL` (official OFAC, UN and EU lists, rebuilt daily);
+  - 64176 (6131) `oathcast-qld-gold` · `RESEARCH_QUERY_GENERAL` (the Geological Survey of Queensland record; a Gold Rush
     specialist).
 
-Disclosure: this is a hackathon entry with prizes. Our team also runs Miner 64176 (the survey record), one of the
+Disclosure: this is a hackathon entry with prizes. Our team also runs Miner 6131 (64176; the survey record), one of the
 specialists Gold Rush asks, so those calls are related-party; the app labels them.
 
 OathCast is a Telegraph hackathon project for time-locked, exact-hour weather
