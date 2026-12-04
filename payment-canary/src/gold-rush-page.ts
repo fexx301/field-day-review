@@ -344,6 +344,9 @@ function extraPhrase(topics) {
   for (const x of t) if (!["price", "price_real", "land", "tenure", "native_title", "land_status", "remain"].includes(x)) parts.push(TOPIC_LABEL[x] || x);
   return parts.join(" and ");
 }
+// Answers bought before 2 Dec carry the YAML IDs the node has since retired; show each miner's current registration ID.
+const CURRENT_ID = { "7310050": "6147", "64176": "6131", "731005": "5300", "731002": "5298" };
+const minerId = (a) => CURRENT_ID[a.miner_id] || a.miner_id;
 const TOPIC_LABEL = { price: "gold price", price_real: "gold price then vs today", land: "land and rights", tenure: "tenure", native_title: "native title", land_status: "land status",
   controller: "who controls it today", screen: "sanctions screen", remain: "what might remain today" };
 // Fields this report lays out itself; any other rows a miner returns are shown generically. Land and rights get their own table.
@@ -520,7 +523,7 @@ function renderReport(r) {
     (remain.length ? "<h3>Exploration, resources and access near the site</h3>" + '<p class="mute small">' + REMAIN_CAVEAT + "</p>" +
       '<table class="facts"><tr><th>Kind</th><th>Record</th><th>From</th></tr>' + remain.map(tr).join("") + "</table>" : "");
   const card = (a) => {
-    const head = '<div class="who">' + esc(a.miner_name || "—") + (a.miner_id ? " · " + esc(a.miner_id) : "") +
+    const head = '<div class="who">' + esc(a.miner_name || "—") + (a.miner_id ? " · " + esc(minerId(a)) : "") +
       '<span class="tag">' + esc(a.topic ? TOPIC_LABEL[a.topic] || a.topic : a.path) + "</span>" + "</div>" +
       (a.topic ? '<p class="mute small">Asked: “' + esc(a.question || "") + "”</p>" : "");
     if (a.kind !== "served") return '<div class="card">' + head + '<p class="no small">' + esc(a.reason || a.kind) + "</p></div>";
@@ -652,7 +655,7 @@ function evidence(r) {
     ...v.missing.map((t) => "No source covered " + t + "."),
   ];
   const label = (a) => a.path === "ranked route" ? "second opinion" : a.topic ? (TOPIC_LABEL[a.topic] || a.topic) : "mine history";
-  const receipts = r.answers.map((a) => [label(a), (a.miner_name || "") + (a.miner_id ? " · " + a.miner_id : ""), a.kind === "served" ? (a.off_topic ? "delivered (did not address this mine)" : "delivered") : (a.reason || a.kind),
+  const receipts = r.answers.map((a) => [label(a), (a.miner_name || "") + (a.miner_id ? " · " + minerId(a) : ""), a.kind === "served" ? (a.off_topic ? "delivered (did not address this mine)" : "delivered") : (a.reason || a.kind),
     (a.receipt || {}).receipt_hash || "", (a.receipt || {}).epoch_id ?? "", a.signal_hash || ""]);
   return [
     "# Gold Rush evidence report: " + title(site.name) + " (GSQ site " + site.site_no + ")", "",
