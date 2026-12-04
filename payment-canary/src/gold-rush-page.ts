@@ -75,7 +75,7 @@ main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); 
 aside { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-5); max-height: 72vh; overflow: auto; min-width: 0; }
 /* A report is the product: once one is open it takes the wide column and the page scrolls, the map stays beside it. */
 main.reporting { grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); align-items: start; }
-main.reporting #map { position: sticky; top: var(--space-4); height: calc(100vh - 2 * var(--space-4)); max-height: 760px; min-height: 360px; }
+main.reporting #map { position: sticky !important; top: var(--space-4); height: calc(100vh - 2 * var(--space-4)); max-height: 760px; min-height: 360px; }
 main.reporting aside { max-height: none; overflow: visible; }
 h1, h2 { font-size: 22px; letter-spacing: -0.01em; margin: 0 0 var(--space-2); line-height: 1.2; }
 h3 { font-size: 15px; margin: var(--space-5) 0 var(--space-2); color: var(--mute); font-weight: 700; }
@@ -131,7 +131,7 @@ footer summary:focus-visible, details.small summary:focus-visible { outline: 2px
   #map { height: 52vh; min-height: 320px; }
   aside { max-height: none; padding: var(--space-4); }
   main.reporting { grid-template-columns: minmax(0, 1fr); }
-  main.reporting #map { position: static; height: 40vh; min-height: 260px; }
+  main.reporting #map { position: static !important; height: 40vh; min-height: 260px; }
   .search { max-width: none; flex-basis: 100%; }
   footer { padding: 0 var(--space-4) var(--space-5); }
 }
