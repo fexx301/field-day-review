@@ -44,6 +44,9 @@ WINDOW_REGISTRATION_CANDIDATE_PATH = (
 HOURLY_REGISTRATION_CANDIDATE_PATH = (
     ROOT / "miners" / "candidates" / "oathcast-weather-hourly-v4.yaml"
 )
+# Registration 407's live YAML since 3 Dec 2026 (WEATHER_FORECAST_GENERAL's location + window_hours). It shares the
+# oathcast-weather slug with the older snapshots but is not held to their lat/lon request profile.
+SEASON2_REGISTERED_PATHS = frozenset({ROOT / "miners" / "candidates" / "oathcast-weather-s2.yaml"})
 
 EXPECTED_INPUT_PROPERTIES = {
     "event_id": "string",
@@ -1020,6 +1023,7 @@ def validate_paths(paths: Iterable[Path], canonical: Path) -> dict[str, Any]:
             and sum(draft["canonical"] for draft in matching) == 1
             and all(
                 draft["canonical"] or draft["registration_candidate"]
+                or (ROOT / draft["path"]).resolve() in {p.resolve() for p in SEASON2_REGISTERED_PATHS}
                 for draft in matching
             )
         )
