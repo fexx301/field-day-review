@@ -1,7 +1,9 @@
 // Field-day review (Telegraph S2, Mission 06 Resources & Agriculture).
 // A grower names a field job they planned for a past day; the app buys that
 // day's recorded weather through Telegraph's ranked route (escrow rail) and
-// says whether the weather window held. Every paid call lands in a public ledger.
+// says whether the weather window held. If the routed answer lacks the field the
+// job needs, the app asks OathCast's own miner directly, once. Every paid call
+// lands in a public ledger.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname } from "node:path";
@@ -12,6 +14,8 @@ import { PAGE } from "./field-day-page.js";
 
 export const NODE = "https://devnode.telegraphprotocol.com";
 export const INTENT = "WEATHER_FORECAST_VERIFY_GENERAL";
+// OathCast's WEATHER_FORECAST_VERIFY_GENERAL miner (registration ID); it returns precipitation and the low.
+export const FALLBACK_MINER = "5130";
 const DRY_MM = 1; // a "rain day" is 1 mm or more (WMO convention)
 const DAY_MS = 86_400_000;
 
@@ -51,7 +55,7 @@ export interface Verdict {
   text: string;
 }
 
-export function verdict(operation: Operation, result: Record<string, unknown> | undefined): Verdict {
+export function verdict(operation: Operation, result: Record<string, unknown> | null | undefined): Verdict {
   const num = (k: string) => (typeof result?.[k] === "number" && Number.isFinite(result[k]) ? (result[k] as number) : null);
   if (operation === "frost") {
     const low = num("temp_min_c");
@@ -91,10 +95,10 @@ export class Ledger {
   attempts(since = 0): number {
     return this.rows.filter((r) => r.type === "attempt" && Date.parse(r.at) >= since).length;
   }
-  // A served answer for the same place and day is reused, so repeat clicks cost nothing.
-  served(location: string, date: string): LedgerRow | undefined {
+  // Served answers for the same place and day, oldest first; reused so repeat clicks cost nothing.
+  served(location: string, date: string): LedgerRow[] {
     const key = `${location.toLowerCase()}|${date}`;
-    return this.rows.find((r) => r.type === "outcome" && r.kind === "served" && `${String(r.location).toLowerCase()}|${r.date}` === key);
+    return this.rows.filter((r) => r.type === "outcome" && r.kind === "served" && `${String(r.location).toLowerCase()}|${r.date}` === key);
   }
   // Public view: one entry per attempt, joined with its outcome (or "unknown").
   public(): Record<string, unknown>[] {
@@ -140,23 +144,46 @@ export class FieldDay {
       if (error instanceof InputError) return { status: 400, body: { error: error.message } };
       throw error;
     }
-    const cached = this.ledger.served(input.location, input.date);
-    if (cached) {
-      const result = cached.result as Record<string, unknown> | undefined;
-      return { status: 200, body: { ...cached, type: undefined, ...input, reused: true, verdict: verdict(input.operation, result) } };
+    const judges = (result: unknown) => verdict(input.operation, result as Record<string, unknown> | undefined).held !== null;
+    const prior = this.ledger.served(input.location, input.date);
+    const usable = prior.find((r) => judges(r.result));
+    if (usable) {
+      return { status: 200, body: { ...usable, type: undefined, ...input, reused: true, verdict: verdict(input.operation, usable.result as Record<string, unknown>) } };
     }
-    if (this.ledger.attempts() >= this.limits.maxCalls) return { status: 503, body: { error: "This demo's call budget is used up. The ledger below shows every call it made." } };
-    if (this.ledger.attempts(Math.floor(now / DAY_MS) * DAY_MS) >= this.limits.maxPerDay) return { status: 429, body: { error: "Today's call budget is used up. Try again after 00:00 UTC." } };
+    // A stored answer that can't judge this job isn't bought again from the router: go straight to our miner.
+    let first: LedgerRow | Record<string, unknown> | undefined = prior[0];
+    if (!first) {
+      const routed = await this.paidAsk(input, ip);
+      if ("error" in routed) return routed.error;
+      if (judges(routed.row.result)) return { status: 200, body: { ...routed.row, verdict: verdict(input.operation, routed.row.result) } };
+      first = routed.row;
+    }
+    const firstNote = { miner_id: first.miner_id ?? null, signal_hash: first.signal_hash ?? null };
+    const direct = await this.paidAsk(input, ip, FALLBACK_MINER);
+    if ("error" in direct) {
+      // The direct call was capped or failed: show the routed answer as it is (can't be judged).
+      return { status: 200, body: { ...first, type: undefined, ...input, ...(prior[0] ? { reused: true } : {}), verdict: verdict(input.operation, first.result as Record<string, unknown>) } };
+    }
+    return { status: 200, body: { ...direct.row, verdict: verdict(input.operation, direct.row.result), routed_first: firstNote } };
+  }
+
+  // One paid ask: the ranked route, or a named miner. Caps are checked before every paid call.
+  private async paidAsk(input: ReviewInput, ip: string, minerId?: string):
+    Promise<{ error: { status: number; body: Record<string, unknown> } } | { row: Record<string, unknown> & { result: Record<string, unknown> | null } }> {
+    const now = this.now();
+    if (this.ledger.attempts() >= this.limits.maxCalls) return { error: { status: 503, body: { error: "This demo's call budget is used up. The ledger below shows every call it made." } } };
+    if (this.ledger.attempts(Math.floor(now / DAY_MS) * DAY_MS) >= this.limits.maxPerDay) return { error: { status: 429, body: { error: "Today's call budget is used up. Try again after 00:00 UTC." } } };
     const hits = (this.ipHits.get(ip) ?? []).filter((t) => t > now - 3_600_000);
-    if (hits.length >= this.limits.maxPerIpHour) return { status: 429, body: { error: "Too many reviews from you this hour. Try again later." } };
+    if (hits.length >= this.limits.maxPerIpHour) return { error: { status: 429, body: { error: "Too many reviews from you this hour. Try again later." } } };
 
     const id = `fd-${now}-${Math.random().toString(36).slice(2, 8)}`;
-    const base = { id, location: input.location, date: input.date, operation: input.operation };
+    const base = { id, location: input.location, date: input.date, operation: input.operation, routing: minerId ? "direct" : "ranked" };
     let outcome: AskOutcome;
     try {
       outcome = await escrowAsk({
         node: NODE,
         signer: this.signer,
+        minerId,
         body: { intent: INTENT, params: { location: input.location, date: input.date } },
         fetchFn: this.fetchFn,
         now: this.now,
@@ -169,34 +196,34 @@ export class FieldDay {
     } catch (error) {
       if (error instanceof OutcomeUnknown) {
         this.ledger.append({ type: "outcome", at: new Date(this.now()).toISOString(), id, kind: "unknown", reason: error.message });
-        return { status: 502, body: { error: "Telegraph didn't answer in time. This call is counted as possibly charged and won't be retried." } };
+        return { error: { status: 502, body: { error: "Telegraph didn't answer in time. This call is counted as possibly charged and won't be retried." } } };
       }
-      return { status: 502, body: { error: `Telegraph's payment offer failed our checks: ${(error as Error).message}` } };
+      return { error: { status: 502, body: { error: `Telegraph's payment offer failed our checks: ${(error as Error).message}` } } };
     }
     if (outcome.kind === "unpaid_refusal") {
-      return { status: 502, body: { error: `Telegraph refused before payment (nothing charged): ${outcome.reason}` } };
+      return { error: { status: 502, body: { error: `Telegraph refused before payment (nothing charged): ${outcome.reason}` } } };
     }
     const at = new Date(this.now()).toISOString();
     if (outcome.kind === "paid_refusal") {
       this.ledger.append({ type: "outcome", at, ...base, kind: "paid_refusal", status: outcome.status, reason: outcome.reason, charged: false });
-      return { status: 502, body: { error: `Telegraph refused the paid call (no receipt, so not charged): ${outcome.reason}` } };
+      return { error: { status: 502, body: { error: `Telegraph refused the paid call (no receipt, so not charged): ${outcome.reason}` } } };
     }
     const b = outcome.body;
-    const result = (b.result && typeof b.result === "object" ? b.result : undefined) as Record<string, unknown> | undefined;
+    const result = (b.result && typeof b.result === "object" ? b.result : null) as Record<string, unknown> | null;
     const row = {
       ...base,
       kind: "served",
       status: outcome.status,
-      miner_id: b.miner_id ?? null,
+      miner_id: b.miner_id ?? minerId ?? null,
       miner_name: b.miner_name ?? null,
       intent: b.intent ?? INTENT,
       signal_hash: b.signal_hash ?? null,
       result_shape: b.result_shape ?? null,
-      result: result ?? null,
+      result,
       receipt: outcome.receipt,
     };
     this.ledger.append({ type: "outcome", at, ...row });
-    return { status: 200, body: { ...row, verdict: verdict(input.operation, result) } };
+    return { row };
   }
 }
 
