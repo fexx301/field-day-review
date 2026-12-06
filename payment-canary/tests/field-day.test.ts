@@ -126,4 +126,48 @@ describe("FieldDay", () => {
     expect(out.status).toBe(400);
     expect(log).toEqual([]);
   });
+
+  it("asks OathCast's miner directly when the routed answer can't judge the job, then reuses that answer", async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      const isPaid = Boolean((init.headers as Record<string, string>)["X-PAYMENT"]);
+      urls.push(`${isPaid ? "paid" : "challenge"} ${url.replace(/^.*\/engine\/v1/, "")}`);
+      if (!isPaid) return json(402, { accepts: [{ scheme: "escrow", network: "eip155:11155111", payTo: DIAMOND, extra: { message: TEMPLATE } }] });
+      if (url.endsWith("/ask")) return json(200, { miner_id: "6204", signal_hash: "0xroute", result: { temp_max_c: 11.8 } }, {
+        "X-PAYMENT-RESPONSE": Buffer.from(JSON.stringify({ receipt_hash: "0xr1", epoch_id: 9 })).toString("base64") });
+      return served("5130");
+    }) as typeof fetch;
+    const ledger = new Ledger(null);
+    const app = new FieldDay(ledger, account, LIMITS, fetchFn, () => NOW);
+    const out = await app.review(input(), "ip");
+    expect(out.status).toBe(200);
+    expect(urls).toEqual(["challenge /ask", "paid /ask", "challenge /ask/5130", "paid /ask/5130"]);
+    expect(out.body).toMatchObject({ miner_id: "5130", routing: "direct", routed_first: { miner_id: "6204", signal_hash: "0xroute" } });
+    expect((out.body.verdict as { held: boolean }).held).toBe(true);
+    expect(ledger.public().map((r) => r.miner_id)).toEqual(["5130", "6204"]);
+
+    const again = await app.review(input(), "ip");
+    expect(again.body).toMatchObject({ reused: true, miner_id: "5130" });
+    expect(urls).toHaveLength(4);
+  });
+
+  it("keeps an unjudgeable answer when the direct call is capped, and later goes straight to the direct miner", async () => {
+    const urls: string[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      const isPaid = Boolean((init.headers as Record<string, string>)["X-PAYMENT"]);
+      urls.push(`${isPaid ? "paid" : "challenge"} ${url.replace(/^.*\/engine\/v1/, "")}`);
+      if (!isPaid) return json(402, { accepts: [{ scheme: "escrow", network: "eip155:11155111", payTo: DIAMOND, extra: { message: TEMPLATE } }] });
+      if (url.endsWith("/ask")) return json(200, { miner_id: "6204", signal_hash: "0xroute", result: { temp_max_c: 11.8 } });
+      return served("5130");
+    }) as typeof fetch;
+    const ledger = new Ledger(null);
+    const capped = await new FieldDay(ledger, account, { maxCalls: 1, maxPerDay: 5, maxPerIpHour: 5 }, fetchFn, () => NOW).review(input(), "ip");
+    expect(capped.status).toBe(200);
+    expect((capped.body.verdict as { held: null }).held).toBeNull();
+    expect(urls).toEqual(["challenge /ask", "paid /ask"]);
+
+    const later = await new FieldDay(ledger, account, LIMITS, fetchFn, () => NOW).review(input(), "ip");
+    expect(later.body).toMatchObject({ miner_id: "5130", routed_first: { miner_id: "6204" } });
+    expect(urls.slice(2)).toEqual(["challenge /ask/5130", "paid /ask/5130"]);
+  });
 });

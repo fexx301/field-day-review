@@ -58,7 +58,7 @@ a { color:var(--accent); }
 </form>
 <div id="out" aria-live="polite"></div>
 <h2>Every call this app has paid for</h2>
-<p class="note">Paid from the app's Telegraph escrow on Ethereum Sepolia. The miner is whichever one Telegraph's router picked. Delivery proofs appear about an hour after a call, when its epoch is recorded.</p>
+<p class="note">Paid from the app's Telegraph escrow on Ethereum Sepolia. The miner is whichever one Telegraph's router picked; if that answer can't judge the job, the app asks OathCast's miner 5130 directly. Delivery proofs appear about an hour after a call, when its epoch is recorded.</p>
 <div class="table"><table><thead><tr><th>When (UTC)</th><th>Place, day</th><th>Outcome</th><th>Miner</th><th>Proof</th></tr></thead><tbody id="ledger"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
 </main>
 <script>
@@ -99,7 +99,7 @@ f.addEventListener("submit", async (e) => {
       "<dl><dt>Recorded</dt><dd>" + esc([x.condition, x.temp_max_c != null && "high " + x.temp_max_c + " °C", x.temp_min_c != null && "low " + x.temp_min_c + " °C", x.precipitation_mm != null && x.precipitation_mm + " mm"].filter(Boolean).join(", ")) +
       "</dd><dt>Answered by</dt><dd>miner " + esc(r.miner_id) + (r.miner_name ? " (" + esc(r.miner_name) + ")" : "") +
       "</dd><dt>Receipt</dt><dd>" + esc((r.receipt || {}).receipt_hash || "—") +
-      "</dd><dt>Proof</dt><dd>" + proof(r) + "</dd>" + (r.reused ? "<dt>Note</dt><dd>Reused an earlier paid answer for this place and day; no new charge.</dd>" : "") + "</dl></div>";
+      "</dd><dt>Proof</dt><dd>" + proof(r) + "</dd>" + (r.routed_first ? "<dt>Note</dt><dd>Telegraph's router picked miner " + esc(r.routed_first.miner_id) + ", whose answer can't judge this job, so the app asked OathCast's miner " + esc(r.miner_id) + " directly.</dd>" : "") + (r.reused ? "<dt>Note</dt><dd>Reused an earlier paid answer for this place and day; no new charge.</dd>" : "") + "</dl></div>";
     loadLedger();
   } catch { out.innerHTML = '<p class="err">The request failed. Try again.</p>'; }
   finally { btn.disabled = false; }
