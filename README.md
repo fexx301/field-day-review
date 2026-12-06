@@ -7,7 +7,7 @@
 Two apps in this repo run live on Telegraph's testnet escrow (Ethereum Sepolia), each with a beginner tutorial:
 
 - **Gold Rush** (Apps entry): investigate Queensland's historical gold mines. Pick one of 8,132 sites from the
-  Geological Survey's map; one investigation buys answers from five Miners run by four teams on four Intents
+  Geological Survey's map; one investigation buys answers from six Miners run by five teams on four Intents
   (history, production, closure, gold prices, land and rights, what might remain, and who controls the ground today,
   resolved to its ASIC ABN/ACN and sanctions-screened), adds Takar's Heritage Register events and checks, and gives
   key findings (why it closed, what's changed, what the evidence establishes, what to investigate) as a report that

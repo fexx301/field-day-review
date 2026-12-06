@@ -80,7 +80,7 @@ with every answer's receipt, epoch and signal record. **Download report (JSON)**
 
 ```sh
 B=https://oathcastcourt.duckdns.org/gold-rush/api
-curl -s $B/specialists   # the site-question Miners (today: 6131 and 6147); 5300, 5298 and 6314 are asked by ID
+curl -s $B/specialists   # the site-question Miners (today: 6131, 6147 and 6349); 5300, 5298 and 6314 are asked by ID
 curl -s "$B/events?site_no=494270" | head -c 300   # Takar's events and checks for Mount Morgan (free)
 curl -s $B/sites | head -c 300
 curl -s $B/ledger        # every paid call: question, miner, outcome, receipt
@@ -184,11 +184,12 @@ for up to 120 s. Our deployment runs it as its own container behind Caddy at `/g
 
 ## Limits
 
-- **Coverage:** five Miners from four teams: 6131 (the survey record, ours), 6147 (history, prices, land and rights,
-  what might remain; NFT KING), 5300 and 5298 (identity and sanctions; Counterproof), and 6314 (Australian company
-  register fallback; Praman). The app finds a specialist's extra questions from its catalogue text, plus a short
+- **Coverage:** six Miners from five teams: 6131 (the survey record, ours), 6147 (history, prices, land and rights,
+  what might remain; NFT KING), 6349 (Queensland geology: company exploration reports with GSQ links; Truvian), 5300
+  and 5298 (identity and sanctions; Counterproof), and 6314 (Australian company register fallback; Praman). The app
+  finds a specialist's extra questions from its catalogue text, plus a short
   built-in list (`KNOWN_TOPICS`) for 6147. The controller Miners and the Takar file reader are written in.
-- **Not covered by anyone yet:** historical assays, detailed geological reports, tailings volumes, the economics of
+- **Not covered by anyone yet:** historical assays, the contents of geological reports (6349 lists them with links), tailings volumes, the economics of
   reopening. Gold prices before March 1900 aren't covered, and before 1960 they're the official US price,
   not a market average; the report says which.
 - **Covered and Not on record** come from structured fields where a miner returns them, otherwise from sentences
