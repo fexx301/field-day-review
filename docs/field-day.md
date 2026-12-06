@@ -10,9 +10,15 @@ weather through Telegraph and says whether the weather window held.
 
 ## How it consumes Telegraph
 
-- **Ranked route only:** `POST /engine/v1/ask` with
+- **Ranked route first:** `POST /engine/v1/ask` with
   `{"intent":"WEATHER_FORECAST_VERIFY_GENERAL","params":{"location","date"}}`.
-  The router picks the miner. The app never calls `/ask/{minerId}`.
+  The router picks the miner.
+- **One direct fallback:** if the routed answer lacks the field the job needs
+  (precipitation for spraying and harvest, the low for frost work), the app asks
+  OathCast's miner 5130 once with `POST /engine/v1/ask/5130` (a second $0.01
+  call) and says so on the page. Both calls are on the ledger (`routing`:
+  `ranked` or `direct`). Added 6 Dec 2026, after the router picked a miner that
+  returned only the day's high.
 - **Escrow rail on Ethereum Sepolia:** one EIP-191 signature per call over the
   node's template, and no per-call transaction. Payer (app wallet):
   `0x74041A982529b9757a121b48Bc2F98B129dE7842`.
@@ -44,7 +50,8 @@ weather through Telegraph and says whether the weather window held.
 - **Ledger rows.** An attempt row is written before the paid request leaves,
   so a crash or timeout is counted as possibly charged and is never resent.
   The ledger holds no IP addresses.
-- **Reuse.** A served answer for the same place and day is reused for free.
+- **Reuse.** A served answer for the same place and day is reused for free,
+  if it can judge the job; one that can't goes straight to the direct fallback.
 
 ## Fund the escrow (owner wallet `0xe9d1…`, once)
 
